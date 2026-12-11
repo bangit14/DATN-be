@@ -3,7 +3,7 @@ services:
     image: pgvector/pgvector:pg16
     container_name: it-job-monolith-db
     environment:
-      POSTGRES_DB: ${DB_NAME:-it_job_db}
+      POSTGRES_DB: ${DB_NAME:-job_db}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
     ports:
@@ -11,7 +11,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-it_job_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-job_db}"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -40,7 +40,7 @@ services:
       SERVER_PORT: 8080
       DB_HOST: db
       DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-it_job_db}
+      DB_NAME: ${DB_NAME:-job_db}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       AI_MATCH_SERVICE_URL: ${AI_MATCH_SERVICE_URL:-http://host.docker.internal:8000}

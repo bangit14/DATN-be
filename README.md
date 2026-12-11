@@ -27,7 +27,7 @@ Phiên bản kiến trúc **Modular Monolith** (Spring Boot 3.4.3, Java 21) gộ
    ```
 
 ## Tích hợp AI Pipeline (`D:/AI-matching/pipeline`)
-Monolith dùng chung một cơ sở dữ liệu duy nhất `it_job_db` (bao gồm các bảng AI `job_requirements`, `cv_documents`, `cv_items`, `match_results`, `match_batches`):
+Monolith dùng chung một cơ sở dữ liệu duy nhất `job_db` (bao gồm các bảng AI `job_requirements`, `cv_documents`, `cv_items`, `match_results`, `match_batches`):
 ```env
-DATABASE_URL=postgresql://postgres:password@localhost:5433/it_job_db
+DATABASE_URL=postgresql://postgres:password@localhost:5433/job_db
 ```
