@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -15,7 +14,7 @@ import java.util.UUID;
 public class CvDetailDto {
 
     private Long id;
-    private UUID studentId;
+    private Long studentId;
     private String cvName;
     private String templateKey;
     private String contentJson;

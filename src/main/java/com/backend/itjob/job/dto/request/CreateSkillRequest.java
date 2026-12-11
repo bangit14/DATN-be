@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -15,7 +14,7 @@ public class CreateSkillRequest {
     private String name;
 
     @NotNull(message = "Category ID is required")
-    private UUID categoryId;
+    private Long categoryId;
 
     private String description;
 }

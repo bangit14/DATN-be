@@ -1,23 +1,19 @@
 package com.backend.itjob.profile.entity;
 
-import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
-@TableName("company_images")
+/** Embedded JSONB item stored inside companies.images. */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class CompanyImage {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
-
-    private UUID companyId;
-
-    @TableField(exist = false)
-    private Company company;
-
     private String imageUrl;
-
+    private String imageKey;
+    private String caption;
+    @Builder.Default
+    private Integer displayOrder = 0;
     private Instant createdAt;
 }

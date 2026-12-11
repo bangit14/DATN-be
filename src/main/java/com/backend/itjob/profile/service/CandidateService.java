@@ -5,28 +5,27 @@ import com.backend.itjob.profile.dto.response.candidate.CandidateResponse;
 import com.backend.itjob.profile.dto.response.candidate.VisibilityResponse;
 
 import java.util.List;
-import java.util.UUID;
 
 import com.backend.itjob.common.core.base.IBaseService;
 import com.backend.itjob.profile.entity.Candidate;
 
 public interface CandidateService extends IBaseService<Candidate> {
-    CandidateResponse getByUserId(UUID userId);
+    CandidateResponse getByUserId(Long userId);
 
-    CandidateResponse updateProfile(UUID userId, CandidateUpdateRequest request);
+    CandidateResponse updateProfile(Long userId, CandidateUpdateRequest request);
 
-    VisibilityResponse updateVisibility(UUID userId, boolean isPublic);
+    VisibilityResponse updateVisibility(Long userId, boolean isPublic);
 
-    CandidateResponse getPublicProfile(UUID viewerUserId, UUID targetUserId);
+    CandidateResponse getPublicProfile(Long viewerUserId, Long targetUserId);
 
     void autoCreateProfile(com.backend.itjob.profile.dto.request.AutoCreateProfileRequest request);
-    void autoCreateProfile(UUID userId, String fullName);
+    void autoCreateProfile(Long userId, String fullName);
 
-    List<CandidateResponse> getBasicInfoBatch(List<UUID> userIds);
+    List<CandidateResponse> getBasicInfoBatch(List<Long> userIds);
 
-    String getFullNameByUserId(UUID userId);
+    String getFullNameByUserId(Long userId);
 
-    CandidateResponse updateAvatarUrl(UUID userId, String avatarUrl);
+    CandidateResponse updateAvatarUrl(Long userId, String avatarUrl);
 
-    void updateCvUrl(UUID userId, String cvUrl);
+    void updateCvUrl(Long userId, String cvUrl);
 }

@@ -7,7 +7,6 @@ import lombok.EqualsAndHashCode;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -37,17 +36,17 @@ public class JobPostPageRequest extends BasePageQuery {
     /**
      * Filter by skill ID
      */
-    private UUID skillId;
+    private Long skillId;
 
     /**
      * Filter by company ID
      */
-    private UUID companyId;
+    private Long companyId;
 
     /**
      * Filter by specific job post IDs
      */
-    private List<UUID> postIds;
+    private List<Long> postIds;
 
     public void addAndFilter(JobPostFieldFilter filter) {
         if (filter == null) return;

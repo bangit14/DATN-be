@@ -5,7 +5,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -15,9 +14,9 @@ public class MappedJobPostQuery extends BasePageQuery {
     private boolean haveFilter;
     private List<GroupMappedJobPostFieldFilter> filters;
     private String keyword;
-    private UUID skillId;
-    private UUID companyId;
-    private List<UUID> postIds;
+    private Long skillId;
+    private Long companyId;
+    private List<Long> postIds;
     private boolean hasExplicitStatus;
     private String sortBy;
     private String sortDirection;

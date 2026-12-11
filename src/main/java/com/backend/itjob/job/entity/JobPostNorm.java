@@ -1,29 +1,31 @@
 package com.backend.itjob.job.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.backend.itjob.common.config.PostgresJsonbTypeHandler;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@TableName("job_post_norms")
+@TableName(value = "job_norms", autoResultMap = true)
 public class JobPostNorm {
-    @TableId(type = IdType.INPUT)
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
     @TableField("job_id")
-    private UUID jobId;
+    private Long jobId;
 
     @TableField(exist = false)
     private JobPost jobPost;
 
-    @TableField(exist = false)
+    @TableField(value = "skills_norm", typeHandler = PostgresJsonbTypeHandler.class)
     @Builder.Default
     private List<String> skillsNorm = new ArrayList<>();
 
@@ -36,20 +38,25 @@ public class JobPostNorm {
     @TableField("experience_level")
     private String experienceLevel;
 
-    @TableField(exist = false)
-    private String[] educationLevels;
+    @TableField(value = "education_levels", typeHandler = PostgresJsonbTypeHandler.class)
+    @Builder.Default
+    private List<String> educationLevels = new ArrayList<>();
 
-    @TableField(exist = false)
-    private String[] majors;
+    @TableField(value = "majors", typeHandler = PostgresJsonbTypeHandler.class)
+    @Builder.Default
+    private List<String> majors = new ArrayList<>();
 
-    @TableField(exist = false)
-    private String[] domains;
+    @TableField(value = "domains", typeHandler = PostgresJsonbTypeHandler.class)
+    @Builder.Default
+    private List<String> domains = new ArrayList<>();
 
-    @TableField(exist = false)
-    private String[] workModesNorm;
+    @TableField(value = "work_modes_norm", typeHandler = PostgresJsonbTypeHandler.class)
+    @Builder.Default
+    private List<String> workModesNorm = new ArrayList<>();
 
-    @TableField(exist = false)
-    private String[] locationsNorm;
+    @TableField(value = "locations_norm", typeHandler = PostgresJsonbTypeHandler.class)
+    @Builder.Default
+    private List<String> locationsNorm = new ArrayList<>();
 
     @TableField("lat")
     private Double lat;

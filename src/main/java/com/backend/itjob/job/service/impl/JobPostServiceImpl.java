@@ -14,10 +14,6 @@ import com.backend.itjob.job.dto.request.MappedJobPostQuery;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.backend.itjob.application.matching.MatchJobProducer;
 import com.backend.itjob.common.client.AiNlpClient;
-import com.backend.itjob.job.service.JdIndexer;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.backend.itjob.matching.dto.ingest.JobNormUpdatedEvent;
-import com.backend.itjob.matching.service.NormSnapshotIngestService;
 import com.backend.itjob.profile.dto.response.CompanyBasicResponse;
 import com.backend.itjob.profile.service.CompanyService;
 import com.backend.itjob.profile.service.EmployerService;
@@ -78,7 +74,6 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private final AiNlpClient aiNlpClient;
     private final MatchJobProducer matchJobProducer;
     private final ObjectMapper objectMapper;
-    private final NormSnapshotIngestService normSnapshotIngestService;
 
     private void populateSkills(JobPost post) {
         if (post == null || post.getId() == null) return;
@@ -119,7 +114,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     @Override
     @Transactional(readOnly = true)
-    public JobPostResponse getPostDetailForAdmin(UUID id) {
+    public JobPostResponse getPostDetailForAdmin(Long id) {
         Objects.requireNonNull(id, "Post ID must not be null");
         JobPost post = jobPostDbMapper.selectById(id);
         if (post == null) {
@@ -136,7 +131,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Override
     @PreAuthorize("hasRole('EMPLOYER')")
     @Transactional(rollbackFor = Exception.class)
-    public JobPostResponse createPost(UUID employerUserId, JobPostRequest request) {
+    public JobPostResponse createPost(Long employerUserId, JobPostRequest request) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Objects.requireNonNull(request, "Request must not be null");
         log.info("Creating job post by employer={}", employerUserId);
@@ -149,7 +144,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         post.setUpdatedAt(Instant.now());
 
         // Gọi candidate-service lấy companyId của employer
-        UUID companyId = resolveCompanyIdOrThrow(employerUserId);
+        Long companyId = resolveCompanyIdOrThrow(employerUserId);
         post.setCompanyId(companyId);
 
         jobPostDbMapper.insert(post);
@@ -163,9 +158,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
                     throw new AppException(ErrorCode.SKILL_ID_REQUIRED);
                 }
 
-                UUID skillId;
+                Long skillId;
                 try {
-                    skillId = UUID.fromString(skillRequest.getSkillId());
+                    skillId = Long.valueOf(skillRequest.getSkillId());
                 } catch (Exception e) {
                     throw new AppException(ErrorCode.INVALID_UUID);
                 }
@@ -200,24 +195,6 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
             jobPostDbMapper.updateById(post);
 
-            normSnapshotIngestService.upsertJob(
-                    JobNormUpdatedEvent.builder()
-                            .internshipPostId(post.getId())
-                            .companyId(companyId)
-                            .skillsNorm(
-                                    post.getJobPostNorm() != null && post.getJobPostNorm().getSkillsNorm() != null
-                                            ? post.getJobPostNorm().getSkillsNorm()
-                                            : Collections.emptyList()
-                            )
-                            .workMode(post.getWorkMode() != null
-                                    ? post.getWorkMode().name()
-                                    : null)
-                            .locationLat(post.getJobPostNorm() != null ? post.getJobPostNorm().getLat() : null)
-                            .locationLon(post.getJobPostNorm() != null ? post.getJobPostNorm().getLon() : null)
-                            .updatedAt(OffsetDateTime.now())
-                            .build()
-            );
-
         } catch (Exception ex) {
             log.error("NLP processing failed for job post id={}: {}", post.getId(), ex.getMessage());
             post.setNlpStatus("ERROR");
@@ -233,7 +210,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Override
     @PreAuthorize("hasRole('EMPLOYER')")
     @Transactional(rollbackFor = Exception.class)
-    public JobPostResponse updatePost(UUID employerUserId, UUID postId, JobPostUpdateRequest request) {
+    public JobPostResponse updatePost(Long employerUserId, Long postId, JobPostUpdateRequest request) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Objects.requireNonNull(postId, "Post ID must not be null");
         Objects.requireNonNull(request, "Request must not be null");
@@ -269,9 +246,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
                     throw new AppException(ErrorCode.SKILL_ID_REQUIRED);
                 }
 
-                UUID skillId;
+                Long skillId;
                 try {
-                    skillId = UUID.fromString(skillRequest.getSkillId());
+                    skillId = Long.valueOf(skillRequest.getSkillId());
                 } catch (Exception e) {
                     throw new AppException(ErrorCode.INVALID_UUID);
                 }
@@ -293,15 +270,11 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             post.setJobSkills(newSkills);
         }
 
-        // New text = new JD for the AI: its requirements are stale until re-indexed; a hidden post is indexed when shown.
-        post.setAiStatus(null);
+        // New text = new JD: applications scored against the old text are re-scored once the post is shown.
         if (post.getStatus() != PostStatus.HIDDEN) {
             publish(post);
         }
         jobPostDbMapper.updateById(post);
-        jobPostDbMapper.update(null, new LambdaUpdateWrapper<JobPost>()
-                .set(JobPost::getAiStatus, post.getAiStatus()).set(JobPost::getAiError, null)
-                .eq(JobPost::getId, post.getId()));
 
         JobPostResponse response = toJobPostResponse(post);
         fillSkillNames(response.getSkills());
@@ -310,7 +283,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     @Override
     @Transactional(readOnly = true)
-    public JobPostResponse getEmployerPostDetail(UUID employerUserId, UUID postId) {
+    public JobPostResponse getEmployerPostDetail(Long employerUserId, Long postId) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Objects.requireNonNull(postId, "Post ID must not be null");
 
@@ -328,7 +301,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     @Override
     @Transactional(readOnly = true)
-    public JobPostResponse getPostDetail(UUID postId) {
+    public JobPostResponse getPostDetail(Long postId) {
         Objects.requireNonNull(postId, "Post ID must not be null");
         JobPost post = jobPostDbMapper.selectOne(
                 new LambdaQueryWrapper<JobPost>()
@@ -352,9 +325,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     }
 
     @Override
-    @PreAuthorize("hasRole('EMPLOYER') or hasRole('SYSTEM_ADMIN') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('EMPLOYER', 'ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public void hidePost(UUID employerUserId, UUID postId) {
+    public void hidePost(Long employerUserId, Long postId) {
         Objects.requireNonNull(postId, "Post ID must not be null");
         log.info("Toggling hide post id={} by user={}", postId, employerUserId);
 
@@ -377,22 +350,19 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         jobPostDbMapper.updateById(post);
     }
 
-    /** No moderation: a saved post is live at once, and the AI indexes exactly that text (extracts it, stores its vectors). */
+    /** No moderation: a saved post is live at once; applications scored against an older text of it are re-scored. */
     private void publish(JobPost post) {
         post.setStatus(PostStatus.ACTIVE);
         if (post.getExpiredAt() == null) {
             post.setExpiredAt(Instant.now().plus(Duration.ofDays(30)));
         }
-        if (!JdIndexer.DONE.equals(post.getAiStatus())) {
-            post.setAiStatus(JdIndexer.PENDING);
-        }
         matchJobProducer.enqueueJdAfterCommit(post.getId());
     }
 
     @Override
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public JobPostResponse approvePost(UUID postId, UUID adminId) {
+    public JobPostResponse approvePost(Long postId, Long adminId) {
         Objects.requireNonNull(postId, "Post ID must not be null");
         log.info("Approving post id={} by admin={}", postId, adminId);
 
@@ -413,9 +383,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     }
 
     @Override
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public void rejectPost(UUID postId) {
+    public void rejectPost(Long postId) {
         Objects.requireNonNull(postId, "Post ID must not be null");
         log.info("Rejecting post id={}", postId);
 
@@ -434,7 +404,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     }
 
     @Override
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<JobPostSummaryResponse> getPendingPosts() {
         List<JobPost> pendingPosts = jobPostDbMapper.selectList(
@@ -446,7 +416,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     }
 
     @Override
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<JobPostSummaryResponse> getRejectedAndHiddenPosts() {
         List<JobPost> hidden = jobPostDbMapper.selectList(
@@ -533,7 +503,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private boolean callerIsAdmin() {
         var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.getAuthorities().stream().anyMatch(a ->
-                a.getAuthority().equals("ROLE_SYSTEM_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     private List<GroupMappedJobPostFieldFilter> mapGroupFilters(List<List<JobPostFieldFilter>> rawGroups, boolean[] hasExplicitStatusHolder) {
@@ -619,7 +589,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<JobPostSummaryResponse> searchPosts(
             String keyword, String workMode,
-            UUID skillId, UUID companyId,
+            Long skillId, Long companyId,
             String location, String level, Pageable pageable
     ) {
         JobPostPageRequest request = new JobPostPageRequest();
@@ -650,7 +620,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private void fillCompanyNames(List<JobPost> posts, List<JobPostSummaryResponse> summaries) {
         if (posts == null || posts.isEmpty()) return;
 
-        List<UUID> companyIds = posts.stream()
+        List<Long> companyIds = posts.stream()
                 .map(JobPost::getCompanyId)
                 .filter(Objects::nonNull)
                 .distinct()
@@ -662,12 +632,12 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             List<CompanyBasicResponse> companies = companyService.getBasicBatch(companyIds);
             if (companies == null) return;
 
-            Map<UUID, String> map = companies.stream()
+            Map<Long, String> map = companies.stream()
                     .filter(Objects::nonNull)
                     .collect(Collectors.toMap(CompanyBasicResponse::getId, CompanyBasicResponse::getName, (a, b) -> a));
 
             for (int i = 0; i < posts.size(); i++) {
-                UUID cid = posts.get(i).getCompanyId();
+                Long cid = posts.get(i).getCompanyId();
                 if (cid != null && map.containsKey(cid)) {
                     summaries.get(i).setCompanyName(map.get(cid));
                 }
@@ -678,7 +648,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     private void fillSkillNames(List<JobSkillResponse> skills) {
         if (skills == null || skills.isEmpty()) return;
-        List<UUID> skillIds = skills.stream()
+        List<Long> skillIds = skills.stream()
                 .map(JobSkillResponse::getSkillId)
                 .distinct()
                 .collect(Collectors.toList());
@@ -686,7 +656,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         try {
             List<SkillResponse> skillList = skillService.getSkillsByIds(skillIds);
             if (skillList != null && !skillList.isEmpty()) {
-                Map<UUID, String> skillMap = skillList.stream()
+                Map<Long, String> skillMap = skillList.stream()
                         .collect(Collectors.toMap(SkillResponse::getId, SkillResponse::getName, (a, b) -> a));
 
                 for (JobSkillResponse js : skills) {
@@ -735,20 +705,12 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         norm.setExperienceYearsMax(res.getExperienceYearsMax());
         norm.setExperienceLevel(res.getExperienceLevel());
 
-        norm.setEducationLevels(null);
-        norm.setMajors(null);
+        norm.setEducationLevels(Collections.emptyList());
+        norm.setMajors(Collections.emptyList());
 
-        if (res.getDomains() != null) {
-            norm.setDomains(res.getDomains().toArray(new String[0]));
-        }
-
-        if (res.getWorkModesNorm() != null) {
-            norm.setWorkModesNorm(res.getWorkModesNorm().toArray(new String[0]));
-        }
-
-        if (res.getLocationsNorm() != null) {
-            norm.setLocationsNorm(res.getLocationsNorm().toArray(new String[0]));
-        }
+        norm.setDomains(res.getDomains() != null ? res.getDomains() : Collections.emptyList());
+        norm.setWorkModesNorm(res.getWorkModesNorm() != null ? res.getWorkModesNorm() : Collections.emptyList());
+        norm.setLocationsNorm(res.getLocationsNorm() != null ? res.getLocationsNorm() : Collections.emptyList());
 
         norm.setDurationNormMonths(res.getDurationMonthsMin());
 
@@ -764,9 +726,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         post.setProcessedAt(res.getProcessedAt());
     }
 
-    private UUID resolveCompanyIdOrThrow(UUID employerUserId) {
+    private Long resolveCompanyIdOrThrow(Long employerUserId) {
         try {
-            UUID companyId = employerService.getMyCompanyId(employerUserId);
+            Long companyId = employerService.getMyCompanyId(employerUserId);
             if (companyId == null) {
                 throw new AppException(ErrorCode.EMPLOYER_HAS_NO_COMPANY);
             }
@@ -782,7 +744,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<JobPostResponse> getMyPosts(UUID employerUserId, int page, int size) {
+    public org.springframework.data.domain.Page<JobPostResponse> getMyPosts(Long employerUserId, int page, int size) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Page<JobPost> mpPage = new Page<>(page + 1, size);
 
@@ -803,7 +765,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Transactional(readOnly = true)
     public Map<String, Object> getAdminStats() {
         long totalJobs = jobPostDbMapper.selectCount(
-                new LambdaQueryWrapper<JobPost>().ne(JobPost::getStatus, PostStatus.AI_ONLY));
+                new LambdaQueryWrapper<JobPost>());
         long pendingJobs = jobPostDbMapper.selectCount(
                 new LambdaQueryWrapper<JobPost>().eq(JobPost::getStatus, PostStatus.PENDING)
         );

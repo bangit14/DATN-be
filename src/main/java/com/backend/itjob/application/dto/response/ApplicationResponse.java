@@ -5,18 +5,17 @@ import lombok.Builder;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
 
 @Data
 @Builder
 public class ApplicationResponse {
-    private UUID id;
+    private Long id;
 
-    private UUID jobPostId;
+    private Long jobPostId;
     private String jobTitle;
     private String companyName;
 
-    private UUID studentId;
+    private Long studentId;
     private String studentName;
     private String studentAvatar;
     private String studentHeadline;

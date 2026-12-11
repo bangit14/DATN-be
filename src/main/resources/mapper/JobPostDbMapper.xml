@@ -5,8 +5,8 @@
     <select id="getJobPostPage" parameterType="com.backend.itjob.job.dto.request.MappedJobPostQuery"
             resultType="com.backend.itjob.job.entity.JobPost">
         select t0.*
-        from job_posts t0
-        where t0.status &lt;&gt; 'AI_ONLY'
+        from jobs t0
+        where true
         <if test="!query.hasExplicitStatus">
             and t0.status = 'ACTIVE'
             and (t0.expired_at is null or t0.expired_at &gt; current_timestamp)

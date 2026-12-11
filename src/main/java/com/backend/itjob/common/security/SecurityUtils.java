@@ -8,7 +8,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Arrays;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 public final class SecurityUtils {
@@ -20,7 +19,7 @@ public final class SecurityUtils {
         return Optional.ofNullable(extractPrincipal(securityContext.getAuthentication()));
     }
 
-    public static Optional<UUID> getCurrentUserId() {
+    public static Optional<Long> getCurrentUserId() {
         SecurityContext securityContext = SecurityContextHolder.getContext();
         Authentication authentication = securityContext.getAuthentication();
         if (authentication == null) {
@@ -29,7 +28,7 @@ public final class SecurityUtils {
         Object principal = authentication.getPrincipal();
         if (principal instanceof String principalStr) {
             try {
-                return Optional.of(UUID.fromString(principalStr));
+                return Optional.of(Long.valueOf(principalStr));
             } catch (IllegalArgumentException ignored) {
             }
         }

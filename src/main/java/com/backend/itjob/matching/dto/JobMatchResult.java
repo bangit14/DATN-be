@@ -3,7 +3,6 @@ package com.backend.itjob.matching.dto;
 import lombok.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -12,8 +11,8 @@ import java.util.UUID;
 @Builder
 public class JobMatchResult {
 
-    private UUID internshipPostId;
-    private UUID companyId;
+    private Long internshipPostId;
+    private Long companyId;
 
     private double score;
 

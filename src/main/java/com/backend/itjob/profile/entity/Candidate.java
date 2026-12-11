@@ -1,23 +1,25 @@
 package com.backend.itjob.profile.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.backend.itjob.common.config.PostgresJsonbTypeHandler;
 import com.backend.itjob.profile.enums.Gender;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
-@TableName("candidate_profiles")
+@TableName(value = "candidate_profiles", autoResultMap = true)
 @Data
 public class Candidate {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    private UUID userId;
+    private Long userId;
 
     private String fullName;
 
@@ -53,6 +55,10 @@ public class Candidate {
 
     private BigDecimal expectedSalaryMax;
 
+    private String salaryCurrency = "VND";
+
+    private Long desiredIndustryId;
+
     @TableField("is_open_to_work")
     private boolean openToWork = true;
 
@@ -73,12 +79,15 @@ public class Candidate {
     @TableField(exist = false)
     private Set<CandidateSkill> skills = new HashSet<>();
 
-    @TableField(exist = false)
-    private Set<Project> projects = new HashSet<>();
+    @TableField(value = "projects", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<Project> projects = new ArrayList<>();
 
-    @TableField(exist = false)
-    private Set<CandidateCertification> certifications = new HashSet<>();
+    @TableField(value = "certifications", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<CandidateCertification> certifications = new ArrayList<>();
 
-    @TableField(exist = false)
-    private Set<SocialLink> socialLinks = new HashSet<>();
+    @TableField(value = "social_links", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<SocialLink> socialLinks = new ArrayList<>();
+
+    @TableField(value = "saved_job_ids", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<Long> savedJobIds = new ArrayList<>();
 }

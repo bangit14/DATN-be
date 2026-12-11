@@ -3,7 +3,6 @@ package com.backend.itjob.auth.dto.response;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -11,7 +10,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class AuthResponse {
-    private UUID userId;
+    private Long userId;
     private String role;
     private String fullName;
     private String email;

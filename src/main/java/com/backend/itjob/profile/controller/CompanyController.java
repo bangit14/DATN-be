@@ -13,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/companies")
@@ -26,7 +25,7 @@ public class CompanyController {
     public ResponseEntity<ApiResponse<CompanyResponse>> getCompany(
             @AuthenticationPrincipal String userIdHeader
     ) {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CompanyResponse response = companyService.getByUserId(userId);
         return ResponseEntity
                 .status(SuccessCode.COMPANY_INFO_FETCHED.getStatus())
@@ -40,7 +39,7 @@ public class CompanyController {
     // Lấy chi tiết công ty theo companyId (cho mọi user đã đăng nhập)
     @GetMapping("/{companyId}")
     public ResponseEntity<ApiResponse<CompanyResponse>> getCompanyById(
-            @PathVariable("companyId") UUID companyId
+            @PathVariable("companyId") Long companyId
     ) {
         CompanyResponse response = companyService.getById(companyId);
 
@@ -58,7 +57,7 @@ public class CompanyController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody CompanyUpdateRequest request
     ) {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CompanyResponse response = companyService.updateByUser(userId, request);
         return ResponseEntity
                 .status(SuccessCode.COMPANY_INFO_UPDATED.getStatus())

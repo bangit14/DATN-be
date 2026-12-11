@@ -127,7 +127,7 @@ public class S3FileStorageService {
     }
 
     /** Stores a generated online-CV PDF and returns only its S3 object key. */
-    public String storeGeneratedPdfKey(UUID studentId, Long cvId, byte[] pdfBytes) throws IOException {
+    public String storeGeneratedPdfKey(Long studentId, Long cvId, byte[] pdfBytes) throws IOException {
         ensureConfigured();
         if (studentId == null || cvId == null || pdfBytes == null || pdfBytes.length == 0) {
             throw new IOException("Generated PDF must not be empty");

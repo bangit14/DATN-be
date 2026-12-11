@@ -10,17 +10,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@TableName("job_posts")
+@TableName("jobs")
 public class JobPost {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("title")
     private String title;
@@ -105,10 +104,16 @@ public class JobPost {
     private Instant expiredAt;
 
     @TableField("company_id")
-    private UUID companyId;
+    private Long companyId;
+
+    @TableField("industry_id")
+    private Long industryId;
+
+    @TableField("category_id")
+    private Long categoryId;
 
     @TableField("posted_by")
-    private UUID postedBy;
+    private Long postedBy;
 
     @TableField("nlp_status")
     private String nlpStatus;
@@ -119,19 +124,7 @@ public class JobPost {
     @TableField("processed_at")
     private Instant processedAt;
 
-    /** ai.documents id of this post's JD (see JdIndexer); null until the AI has processed the approved text. */
-    /** Written by the AI service only (hash of the JD text its job_requirements rows came from): never by updateById. */
-    @TableField(value = "jd_hash", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
-    private String jdHash;
-
-    /** PENDING | DONE | FAILED */
-    @TableField("ai_status")
-    private String aiStatus;
-
-    @TableField("ai_error")
-    private String aiError;
-
-    /** Text of the JD file the employer uploaded; when set it is the JD candidates read and the AI matches against. */
+    /** Text of the JD file the employer uploaded; when set it is the JD candidates read and the AI scores against. */
     @TableField("jd_text")
     private String jdText;
 

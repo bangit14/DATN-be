@@ -12,8 +12,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class JwtAuthenticationFilterTest {
@@ -29,7 +27,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void jwtServiceGeneratesAndParsesToken() {
-        UUID userId = UUID.randomUUID();
+        Long userId = 1001L;
         UserAccount user = new UserAccount();
         user.setId(userId);
         user.setEmail("student@ptit.edu.vn");
@@ -57,7 +55,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void protectedEndpointWithValidTokenSetsPrincipalAndBothRoleAuthorities() throws Exception {
-        UUID userId = UUID.randomUUID();
+        Long userId = 2002L;
         UserAccount user = new UserAccount();
         user.setId(userId);
         user.setEmail("hr@company.com");

@@ -13,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates/me/skills")
@@ -27,7 +26,7 @@ public class CandidateSkillController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody @Valid CandidateSkillCreateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CandidateSkillResponse response = candidateSkillService.create(userId, request);
 
         return ResponseEntity
@@ -42,10 +41,10 @@ public class CandidateSkillController {
     @PutMapping("/{candidateSkillId}")
     public ResponseEntity<ApiResponse<CandidateSkillResponse>> update(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("candidateSkillId") UUID candidateSkillId,
+            @PathVariable("candidateSkillId") Long candidateSkillId,
             @RequestBody CandidateSkillUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CandidateSkillResponse response = candidateSkillService.update(userId, candidateSkillId, request);
 
         return ResponseEntity
@@ -61,7 +60,7 @@ public class CandidateSkillController {
     public ResponseEntity<ApiResponse<List<CandidateSkillResponse>>> getAll(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         List<CandidateSkillResponse> skills = candidateSkillService.getAllByCandidate(userId);
 
         return ResponseEntity
@@ -76,9 +75,9 @@ public class CandidateSkillController {
     @DeleteMapping("/{candidateSkillId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("candidateSkillId") UUID candidateSkillId)
+            @PathVariable("candidateSkillId") Long candidateSkillId)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         candidateSkillService.delete(userId, candidateSkillId);
 
         return ResponseEntity

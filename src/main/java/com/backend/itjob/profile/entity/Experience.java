@@ -5,15 +5,14 @@ import lombok.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 @TableName("candidate_experiences")
 @Data
 public class Experience {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    private UUID candidateId;
+    private Long candidateId;
 
     @TableField(exist = false)
     private Candidate candidate;

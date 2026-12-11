@@ -6,20 +6,19 @@ import com.backend.itjob.profile.dto.response.CompanyBasicResponse;
 import com.backend.itjob.profile.dto.response.CompanyResponse;
 
 import java.util.List;
-import java.util.UUID;
 
 import com.backend.itjob.common.core.base.IBaseService;
 import com.backend.itjob.profile.entity.Company;
 
 public interface CompanyService extends IBaseService<Company> {
 
-    CompanyResponse updateByUser(UUID userId, CompanyUpdateRequest request);
+    CompanyResponse updateByUser(Long userId, CompanyUpdateRequest request);
 
-    CompanyResponse getByUserId(UUID userId);
+    CompanyResponse getByUserId(Long userId);
 
-    CompanyResponse getById(UUID companyId);
+    CompanyResponse getById(Long companyId);
 
     List<CompanyResponse> getAll();
 
-    List<CompanyBasicResponse> getBasicBatch(List<UUID> ids);
+    List<CompanyBasicResponse> getBasicBatch(List<Long> ids);
 }

@@ -1,51 +1,38 @@
 package com.backend.itjob.common.client;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import feign.form.FormData;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** FastAPI CV<->JD matching service sharing it_job_db (job_posts, job_requirements, cv_documents, match_results). */
+/**
+ * AI CV<->JD scoring service (api.md). It keeps its own tables (doc, item, score); the backend only calls this API.
+ * jd_id = jobs.id, cv_id = cvs.id. The AI hashes each file: same id + same text = no new extraction, so sending
+ * the files on every call is cheap and never hits the 404 "send the file" case.
+ */
 @FeignClient(name = "ai-match-service", url = "${integrations.ai-match.base-url}")
 public interface AiMatchClient {
 
-    @PostMapping("/v1/match")
-    MatchResponse match(@RequestBody MatchRequest request);
+    @PostMapping(value = "/score", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ScoreResponse score(@RequestPart("jd_id") String jdId, @RequestPart("jd_file") FormData jdFile,
+                        @RequestPart("cv_id") String cvId, @RequestPart("cv_file") FormData cvFile);
 
-    @PostMapping("/v1/jds")
-    JdResponse registerJd(@RequestBody JdRequest request);
-
-    @PostMapping(value = "/v1/jds/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    JdFileResponse registerJdFile(@RequestPart("file") MultipartFile file);
-
-    record JdFileResponse(String id, String level,
-                          @JsonProperty("jd_text") String jdText,
-                          List<Requirement> requirements) {
+    /** Text sent as a .txt upload: both JD paths (form, uploaded file) and the CV snapshot go to the AI this way. */
+    static FormData txt(String name, String text) {
+        return new FormData("text/plain", name + ".txt", text.getBytes(StandardCharsets.UTF_8));
     }
 
-    record Requirement(String text, String type, boolean required) {
+    record ScoreResponse(Double score, Integer level,
+                         @JsonProperty("level_name") String levelName,
+                         Explanation explanation,
+                         @JsonProperty("model_version") String modelVersion) {
     }
 
-    record JdRequest(@JsonProperty("jd_id") String jdId, @JsonProperty("jd_text") String jdText, @JsonProperty("jd_name") String jdName) {
-    }
-
-    record JdResponse(String id, @JsonProperty("jd_hash") String jdHash) {
-    }
-
-    record MatchRequest(@JsonProperty("cv_text") String cvText,
-                        @JsonProperty("jd_id") String jdId,
-                        @JsonProperty("cv_name") String cvName,
-                        @JsonProperty("include_entities") boolean includeEntities) {
-    }
-
-    record MatchResponse(BigDecimal score, Integer level, String explanation,
-                         @JsonProperty("jd_hash") String jdHash,
-                         @JsonProperty("cv_id") String cvId) {
+    record Explanation(String summary, List<String> gaps) {
     }
 }

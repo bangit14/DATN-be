@@ -10,13 +10,12 @@ import com.backend.itjob.auth.enums.Role;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @TableName("user_accounts")
 @Data
 public class UserAccount {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     private String email;
 
@@ -31,6 +30,10 @@ public class UserAccount {
     private int failedLoginAttempts = 0;
 
     private Instant lockedUntil;
+
+    private boolean emailVerified = false;
+
+    private Instant lastLoginAt;
 
     @TableField(exist = false)
     private String langKey = "vi";

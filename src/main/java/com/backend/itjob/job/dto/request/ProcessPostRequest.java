@@ -11,7 +11,7 @@ import java.util.List;
 @Builder
 public class ProcessPostRequest {
 
-    private String postId;          // UUID dạng String
+    private String postId;          // Long dạng String
 
     private String title;
     private String position;

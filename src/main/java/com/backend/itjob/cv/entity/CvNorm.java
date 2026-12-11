@@ -14,10 +14,12 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @EqualsAndHashCode(of = "cvId")
-@TableName(value = "cv_norm", autoResultMap = true)
+@TableName(value = "cv_norms", autoResultMap = true)
 public class CvNorm {
 
-    @TableId(type = IdType.INPUT)
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
     @TableField("cv_id")
     private Long cvId;
 

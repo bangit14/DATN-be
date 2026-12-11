@@ -4,20 +4,19 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@TableName("application_status_history")
+@TableName("application_histories")
 public class ApplicationStatusHistory {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("application_id")
-    private UUID applicationId;
+    private Long applicationId;
 
     @TableField(exist = false)
     private Application application;
@@ -29,7 +28,7 @@ public class ApplicationStatusHistory {
     private String toStatus;
 
     @TableField("changed_by")
-    private UUID changedBy;
+    private Long changedBy;
 
     @TableField("note")
     private String note;

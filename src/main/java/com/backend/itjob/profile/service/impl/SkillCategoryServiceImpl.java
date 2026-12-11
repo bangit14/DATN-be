@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -36,7 +35,6 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
         }
 
         SkillCategory category = new SkillCategory();
-        category.setId(UUID.randomUUID());
         category.setName(request.getName().trim());
         category.setDescription(request.getDescription());
         category.setCreatedAt(Instant.now());
@@ -48,7 +46,7 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
 
     @Override
     @Transactional
-    public SkillCategoryResponse updateCategory(UUID id, UpdateCategoryRequest request) {
+    public SkillCategoryResponse updateCategory(Long id, UpdateCategoryRequest request) {
         SkillCategory category = categoryDbMapper.selectById(id);
         if (category == null) {
             throw new RuntimeException("Không tìm thấy danh mục");
@@ -75,7 +73,7 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
 
     @Override
     @Transactional(readOnly = true)
-    public SkillCategoryResponse getCategory(UUID id) {
+    public SkillCategoryResponse getCategory(Long id) {
         SkillCategory category = categoryDbMapper.selectById(id);
         if (category == null) {
             throw new RuntimeException("Không tìm thấy danh mục");
@@ -93,7 +91,7 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
 
     @Override
     @Transactional
-    public void deleteCategory(UUID id) {
+    public void deleteCategory(Long id) {
         SkillCategory category = categoryDbMapper.selectById(id);
         if (category == null) {
             throw new RuntimeException("Không tìm thấy danh mục");

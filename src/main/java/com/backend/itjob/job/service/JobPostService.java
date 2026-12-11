@@ -13,33 +13,32 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 public interface JobPostService extends IService<JobPost> {
 
-    JobPostResponse createPost(UUID employerUserId, JobPostRequest request);
+    JobPostResponse createPost(Long employerUserId, JobPostRequest request);
 
-    JobPostResponse updatePost(UUID employerUserId, UUID postId, JobPostUpdateRequest request);
+    JobPostResponse updatePost(Long employerUserId, Long postId, JobPostUpdateRequest request);
 
-    void hidePost(UUID employerUserId, UUID postId);
+    void hidePost(Long employerUserId, Long postId);
 
-    JobPostResponse getPostDetail(UUID postId);
+    JobPostResponse getPostDetail(Long postId);
 
     ListDataRes<JobPostSummaryResponse> getJobPostPage(JobPostPageRequest request);
 
-    Page<JobPostSummaryResponse> searchPosts(String keyword, String workMode, UUID skillId, UUID companyId, String location, String level, Pageable pageable);
+    Page<JobPostSummaryResponse> searchPosts(String keyword, String workMode, Long skillId, Long companyId, String location, String level, Pageable pageable);
 
-    JobPostResponse approvePost(UUID postId, UUID adminId);
+    JobPostResponse approvePost(Long postId, Long adminId);
 
-    void rejectPost(UUID postId);
+    void rejectPost(Long postId);
 
     List<JobPostSummaryResponse> getPendingPosts();
 
-    Page<JobPostResponse> getMyPosts(UUID employerUserId, int page, int size);
+    Page<JobPostResponse> getMyPosts(Long employerUserId, int page, int size);
 
-    JobPostResponse getEmployerPostDetail(UUID employerUserId, UUID postId);
+    JobPostResponse getEmployerPostDetail(Long employerUserId, Long postId);
 
-    JobPostResponse getPostDetailForAdmin(UUID id);
+    JobPostResponse getPostDetailForAdmin(Long id);
 
     List<JobPostSummaryResponse> getRejectedAndHiddenPosts();
 

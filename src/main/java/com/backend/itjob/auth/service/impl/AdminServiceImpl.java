@@ -10,15 +10,14 @@ import com.backend.itjob.auth.dto.admin.PageResponse;
 import com.backend.itjob.auth.dto.admin.UpdateUserRoleRequest;
 import com.backend.itjob.auth.dto.admin.UpdateUserStatusRequest;
 import com.backend.itjob.auth.dto.admin.CreateEmployerRequest;
-import com.backend.itjob.auth.entity.RefreshToken;
 import com.backend.itjob.auth.entity.UserAccount;
 import com.backend.itjob.auth.enums.ErrorCode;
 import com.backend.itjob.auth.enums.Role;
 import com.backend.itjob.auth.enums.AccountStatus;
 import com.backend.itjob.auth.exception.AppException;
-import com.backend.itjob.auth.mapper.db.RefreshTokenMapper;
 import com.backend.itjob.auth.mapper.db.UserAccountMapper;
 import com.backend.itjob.auth.service.AdminService;
+import com.backend.itjob.auth.service.TokenService;
 import com.backend.itjob.profile.dto.request.AutoCreateProfileRequest;
 import com.backend.itjob.profile.dto.response.EmployerResponse;
 import com.backend.itjob.profile.dto.response.candidate.CandidateResponse;
@@ -34,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -42,7 +40,7 @@ import java.util.UUID;
 public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount> implements AdminService {
 
     private final UserAccountMapper userAccountMapper;
-    private final RefreshTokenMapper refreshTokenMapper;
+    private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
     private final CandidateService candidateService;
     private final EmployerService employerService;
@@ -83,25 +81,22 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
 
     @Override
     @Transactional(readOnly = true)
-    public AdminUserDetail getUserDetail(UUID userId) {
+    public AdminUserDetail getUserDetail(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         UserAccount user = userAccountMapper.selectById(userId);
         if (user == null) {
             throw new AppException(ErrorCode.USER_NOT_FOUND);
         }
 
-        Long tokenCount = refreshTokenMapper.selectCount(
-                new LambdaQueryWrapper<RefreshToken>().eq(RefreshToken::getAccountId, userId)
-        );
-
-        AdminUserDetail detail = toDetail(user, tokenCount != null ? tokenCount.intValue() : 0);
+        int tokenCount = tokenService.countActiveRefreshTokens(userId);
+        AdminUserDetail detail = toDetail(user, tokenCount);
         fetchAndPopulateProfile(detail, user);
         return detail;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminUserDetail updateUserStatus(UUID userId, UpdateUserStatusRequest req) {
+    public AdminUserDetail updateUserStatus(Long userId, UpdateUserStatusRequest req) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(req, "request must not be null");
         if (req.getStatus() == null) {
@@ -115,27 +110,25 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
             throw new AppException(ErrorCode.USER_NOT_FOUND);
         }
 
-        if (targetUser.getRole() == Role.SUPER_ADMIN) {
+        if (targetUser.getRole() == Role.ADMIN) {
             throw new AppException(ErrorCode.CANNOT_ACTION_ON_ADMIN);
         }
 
         targetUser.setStatus(req.getStatus());
         userAccountMapper.updateById(targetUser);
         if (req.getStatus() != AccountStatus.ACTIVE) {
-            revokeAllRefreshTokens(userId);
+            tokenService.revokeAllRefreshTokens(userId);
         }
 
-        Long tokenCount = refreshTokenMapper.selectCount(
-                new LambdaQueryWrapper<RefreshToken>().eq(RefreshToken::getAccountId, userId)
-        );
-        AdminUserDetail detail = toDetail(targetUser, tokenCount != null ? tokenCount.intValue() : 0);
+        int tokenCount = tokenService.countActiveRefreshTokens(userId);
+        AdminUserDetail detail = toDetail(targetUser, tokenCount);
         fetchAndPopulateProfile(detail, targetUser);
         return detail;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminUserDetail updateUserRole(UUID userId, UpdateUserRoleRequest req) {
+    public AdminUserDetail updateUserRole(Long userId, UpdateUserRoleRequest req) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(req, "request must not be null");
         if (req.getRole() == null) {
@@ -150,7 +143,7 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         }
 
         // Admin accounts (incl. the caller's own) can neither be demoted nor locked out through this API.
-        if (user.getRole() == Role.SUPER_ADMIN) {
+        if (user.getRole() == Role.ADMIN) {
             throw new AppException(ErrorCode.CANNOT_ACTION_ON_ADMIN);
         }
         // An employer is created with its company (createEmployer) and stays bound to it.
@@ -160,12 +153,10 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
 
         user.setRole(req.getRole());
         userAccountMapper.updateById(user);
-        revokeAllRefreshTokens(userId); // forces a re-login so the new role takes effect
+        tokenService.revokeAllRefreshTokens(userId); // forces a re-login so the new role takes effect
 
-        Long tokenCount = refreshTokenMapper.selectCount(
-                new LambdaQueryWrapper<RefreshToken>().eq(RefreshToken::getAccountId, userId)
-        );
-        AdminUserDetail detail = toDetail(user, tokenCount != null ? tokenCount.intValue() : 0);
+        int tokenCount = tokenService.countActiveRefreshTokens(userId);
+        AdminUserDetail detail = toDetail(user, tokenCount);
         fetchAndPopulateProfile(detail, user);
         return detail;
     }
@@ -181,7 +172,6 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         }
 
         UserAccount user = new UserAccount();
-        user.setId(UUID.randomUUID());
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
         user.setRole(Role.EMPLOYER);
@@ -201,12 +191,6 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         AdminUserDetail detail = toDetail(user, 0);
         fetchAndPopulateProfile(detail, user);
         return detail;
-    }
-
-    private void revokeAllRefreshTokens(UUID userId) {
-        refreshTokenMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<RefreshToken>()
-                .set(RefreshToken::isRevoked, true)
-                .eq(RefreshToken::getAccountId, userId));
     }
 
     private void ensureEmployerProfile(UserAccount user, CreateEmployerRequest req) {
@@ -264,7 +248,7 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         if (user.getRole() == null) return;
         try {
             String roleName = user.getRole().name();
-            if ("CANDIDATE".equalsIgnoreCase(roleName) || "STUDENT".equalsIgnoreCase(roleName)) {
+            if ("CANDIDATE".equalsIgnoreCase(roleName)) {
                 CandidateResponse profile = candidateService.getByUserId(user.getId());
                 if (profile != null) {
                     Map<String, Object> data = objectMapper.convertValue(profile, new TypeReference<>() {});

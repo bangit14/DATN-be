@@ -2,34 +2,46 @@ package com.backend.itjob.application.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
 import com.backend.itjob.application.enums.ApplicationStatus;
+import com.backend.itjob.common.config.PostgresJsonbTypeHandler;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@TableName("applications")
+@TableName(value = "applications", autoResultMap = true)
 public class Application {
 
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    @TableField("job_post_id")
-    private UUID jobPostId;
+    @TableField("job_id")
+    private Long jobPostId;
 
-    @TableField("employer_id")
-    private UUID employerId;
+    @TableField("employer_user_id")
+    private Long employerId;
 
-    @TableField("student_id")
-    private UUID studentId;
+    @TableField("company_id")
+    private Long companyId;
+
+    @TableField("candidate_user_id")
+    private Long studentId;
 
     @TableField("cv_id")
     private Long cvId;
+
+    @TableField("cv_file_key_snapshot")
+    private String cvFileKeySnapshot;
+
+    @TableField("cv_raw_text_snapshot")
+    private String cvRawTextSnapshot;
 
     @Builder.Default
     @TableField("apply_count")
@@ -40,6 +52,10 @@ public class Application {
 
     @TableField("note")
     private String note;
+
+    @Builder.Default
+    @TableField(value = "hr_notes", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<Map<String, Object>> hrNotes = new ArrayList<>();
 
     @TableField("cover_letter")
     private String coverLetter;
@@ -60,20 +76,19 @@ public class Application {
     @TableField("match_score")
     private BigDecimal matchScore;
 
-    /** CORAL grade 0..3 from the AI pipeline: 0 not a fit .. 3 good fit. */
+    /** AI level 0..2 (api.md): 0 No Fit, 1 Potential Fit, 2 Good Fit. */
     @TableField("match_level")
     private Integer matchLevel;
 
     @TableField("match_explanation")
     private String matchExplanation;
 
-    /** Keys of ai.documents (same database, schema ai) for this JD/CV pair; join ai.results on them. */
-    /** job_posts.jd_hash the score was computed against: differs from the post's once the JD is edited. */
+    @TableField("match_model_version")
+    private String matchModelVersion;
+
+    /** SHA-256 of the JD text the score was computed against (JdIndexer.hash): differs once the JD is edited. */
     @TableField("jd_hash")
     private String jdHash;
-
-    @TableField("ai_cv_id")
-    private String aiCvId;
 
     @TableField("match_error")
     private String matchError;

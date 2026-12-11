@@ -38,7 +38,7 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("isAuthenticated()")
-    public CandidateSkillResponse create(UUID userId, CandidateSkillCreateRequest request) {
+    public CandidateSkillResponse create(Long userId, CandidateSkillCreateRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(request, "request must not be null");
         log.info("Adding skill to candidate userId={}", userId);
@@ -66,7 +66,6 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
         }
 
         CandidateSkill candidateSkill = new CandidateSkill();
-        candidateSkill.setId(UUID.randomUUID());
         candidateSkill.setCandidateId(candidate.getId());
         candidateSkill.setSkillId(skill.getId());
         candidateSkill.setLevel(request.getLevel());
@@ -82,7 +81,7 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("isAuthenticated()")
-    public CandidateSkillResponse update(UUID userId, UUID candidateSkillId, CandidateSkillUpdateRequest request) {
+    public CandidateSkillResponse update(Long userId, Long candidateSkillId, CandidateSkillUpdateRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(candidateSkillId, "candidateSkillId must not be null");
         Objects.requireNonNull(request, "request must not be null");
@@ -118,7 +117,7 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("isAuthenticated()")
-    public void delete(UUID userId, UUID candidateSkillId) {
+    public void delete(Long userId, Long candidateSkillId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(candidateSkillId, "candidateSkillId must not be null");
         log.info("Deleting candidate skill id={} for userId={}", candidateSkillId, userId);
@@ -146,7 +145,7 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
-    public List<CandidateSkillResponse> getAllByCandidate(UUID userId) {
+    public List<CandidateSkillResponse> getAllByCandidate(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -163,10 +162,10 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
             return Collections.emptyList();
         }
 
-        List<UUID> skillIds = candidateSkills.stream().map(CandidateSkill::getSkillId).toList();
+        List<Long> skillIds = candidateSkills.stream().map(CandidateSkill::getSkillId).toList();
         List<Skill> skills = skillDbMapper.selectBatchIds(skillIds);
         if (skills != null) {
-            Map<UUID, Skill> skillMap = skills.stream().collect(Collectors.toMap(Skill::getId, s -> s, (a, b) -> a));
+            Map<Long, Skill> skillMap = skills.stream().collect(Collectors.toMap(Skill::getId, s -> s, (a, b) -> a));
             candidateSkills.forEach(cs -> cs.setSkill(skillMap.get(cs.getSkillId())));
         }
 

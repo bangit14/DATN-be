@@ -9,7 +9,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Map;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -25,12 +24,12 @@ public class MatchJobProducer {
     public static final String JOB_POST = "jobPostId";
 
     /** Queues scoring of one application once the surrounding transaction commits. */
-    public void enqueueAfterCommit(UUID applicationId) {
+    public void enqueueAfterCommit(Long applicationId) {
         afterCommit(Map.of(APPLICATION, applicationId.toString()));
     }
 
     /** Queues AI indexing of an approved job post's JD (then re-scoring of its older applications). */
-    public void enqueueJdAfterCommit(UUID jobPostId) {
+    public void enqueueJdAfterCommit(Long jobPostId) {
         afterCommit(Map.of(JOB_POST, jobPostId.toString()));
     }
 

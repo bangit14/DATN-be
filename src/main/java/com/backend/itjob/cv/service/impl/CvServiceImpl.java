@@ -37,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -56,7 +55,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvSummaryDto uploadExtractAndSaveCv(UUID studentId, String cvName, MultipartFile file) {
+    public CvSummaryDto uploadExtractAndSaveCv(Long studentId, String cvName, MultipartFile file) {
         String fileKey;
         String rawText;
         try {
@@ -129,7 +128,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional(readOnly = true)
-    public List<CvSummaryDto> findAllByStudentId(UUID studentId) {
+    public List<CvSummaryDto> findAllByStudentId(Long studentId) {
         List<CV> cvs = cvDbMapper.selectList(
                 new LambdaQueryWrapper<CV>().eq(CV::getStudentId, studentId)
         );
@@ -140,7 +139,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional(readOnly = true)
-    public CvDetailDto findCvDetailById(Long cvId, UUID studentId) {
+    public CvDetailDto findCvDetailById(Long cvId, Long studentId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
@@ -154,7 +153,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto createOnlineCv(UUID studentId, OnlineCvRequest request) {
+    public CvDetailDto createOnlineCv(Long studentId, OnlineCvRequest request) {
         CV cv = new CV();
         cv.setStudentId(studentId);
         cv.setCvName(request.getCvName().trim());
@@ -169,7 +168,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto updateOnlineCv(Long cvId, UUID studentId, OnlineCvRequest request) {
+    public CvDetailDto updateOnlineCv(Long cvId, Long studentId, OnlineCvRequest request) {
         CV cv = findOwnedCv(cvId, studentId);
         cv.setCvName(request.getCvName().trim());
         cv.setTemplateKey(request.getTemplateKey().trim());
@@ -181,7 +180,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto exportOnlineCvPdf(Long cvId, UUID studentId, String htmlContent) {
+    public CvDetailDto exportOnlineCvPdf(Long cvId, Long studentId, String htmlContent) {
         CV cv = findOwnedCv(cvId, studentId);
         byte[] pdfBytes = cvPdfExportService.exportToPdf(htmlContent);
 
@@ -202,7 +201,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvSummaryDto updateCvName(Long cvId, UUID studentId, String newCvName) {
+    public CvSummaryDto updateCvName(Long cvId, Long studentId, String newCvName) {
         CV cv = cvDbMapper.selectById(cvId);
         if (cv == null) {
             throw new ResourceNotFoundException("Không tìm thấy CV");
@@ -217,7 +216,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void deleteCv(Long cvId, UUID studentId) {
+    public void deleteCv(Long cvId, Long studentId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
@@ -247,7 +246,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void setDefaultCv(Long cvId, UUID studentId) {
+    public void setDefaultCv(Long cvId, Long studentId) {
         // Reset all student's CVs to not default
         cvDbMapper.update(
                 null,
@@ -270,7 +269,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void reprocessCv(Long cvId, UUID studentId) {
+    public void reprocessCv(Long cvId, Long studentId) {
         CV cv = findOwnedCv(cvId, studentId);
         if (cv.getRawText() == null || cv.getRawText().isBlank()) {
             throw new ResourceNotFoundException("CV không có nội dung văn bản để phân tích.");
@@ -280,7 +279,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         eventPublisher.publishEvent(new CvUploadedEvent(cvId, cv.getRawText()));
     }
 
-    private CV findOwnedCv(Long cvId, UUID studentId) {
+    private CV findOwnedCv(Long cvId, Long studentId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)

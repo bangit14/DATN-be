@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,7 +12,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class CandidateCreateRequest {
-    private UUID userId;
+    private Long userId;
 
     @NotBlank(message = "Họ tên không được để trống")
     private String fullName;

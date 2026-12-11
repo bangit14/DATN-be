@@ -27,7 +27,6 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -38,7 +37,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
     private final SkillCategoryDbMapper categoryDbMapper;
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
     public SkillResponse createSkill(CreateSkillRequest request) {
         Objects.requireNonNull(request, "Request must not be null");
@@ -77,9 +76,9 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public SkillResponse updateSkill(UUID id, UpdateSkillRequest request) {
+    public SkillResponse updateSkill(Long id, UpdateSkillRequest request) {
         Objects.requireNonNull(id, "ID must not be null");
         Objects.requireNonNull(request, "Request must not be null");
         log.info("Updating skill id={}", id);
@@ -133,9 +132,9 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public void deleteSkill(UUID id) {
+    public void deleteSkill(Long id) {
         Objects.requireNonNull(id, "ID must not be null");
         log.info("Deleting skill id={}", id);
 
@@ -149,7 +148,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public SkillResponse getSkill(UUID id) {
+    public SkillResponse getSkill(Long id) {
         Objects.requireNonNull(id, "ID must not be null");
         SkillResponse response = skillDbMapper.getSkillDetailWithCategory(id);
         if (response == null) {
@@ -184,7 +183,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public ListDataRes<SkillResponse> searchSkills(String keyword, int page, int size, UUID categoryId) {
+    public ListDataRes<SkillResponse> searchSkills(String keyword, int page, int size, Long categoryId) {
         Page<SkillResponse> mpPage = new Page<>(Math.max(1, page), Math.max(1, size));
         IPage<SkillResponse> result = skillDbMapper.searchSkillsPage(mpPage, keyword, categoryId);
         List<SkillResponse> list = result.getRecords();
@@ -203,7 +202,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public ListDataRes<SkillResponse> getSkillsByCategory(UUID categoryId) {
+    public ListDataRes<SkillResponse> getSkillsByCategory(Long categoryId) {
         Objects.requireNonNull(categoryId, "CategoryId must not be null");
         SkillCategory cat = categoryDbMapper.selectById(categoryId);
         if (cat == null) {
@@ -227,7 +226,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public List<SkillResponse> getSkillsByIds(List<UUID> ids) {
+    public List<SkillResponse> getSkillsByIds(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();
         }

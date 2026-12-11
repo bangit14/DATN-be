@@ -13,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/skill/v1/skills")
@@ -35,7 +34,7 @@ public class SkillController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(@PathVariable("id") UUID id, @RequestBody @Valid UpdateSkillRequest request) {
+    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(@PathVariable("id") Long id, @RequestBody @Valid UpdateSkillRequest request) {
         SkillResponse result = skillService.updateSkill(id, request);
         return ResponseEntity
                 .status(SuccessCode.SKILL_UPDATED.getStatus())
@@ -47,7 +46,7 @@ public class SkillController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<SkillResponse>> getSkill(@PathVariable("id") UUID id) {
+    public ResponseEntity<ApiResponse<SkillResponse>> getSkill(@PathVariable("id") Long id) {
         SkillResponse result = skillService.getSkill(id);
         return ResponseEntity
                 .status(SuccessCode.GET_SUCCESS.getStatus())
@@ -63,7 +62,7 @@ public class SkillController {
             @RequestParam(value = "q", required = false, defaultValue = "") String keyword,
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "1000") int size,
-            @RequestParam(value = "categoryId", required = false) UUID categoryId) {
+            @RequestParam(value = "categoryId", required = false) Long categoryId) {
         ListDataRes<SkillResponse> result = (size >= 1000 && categoryId == null)
                 ? skillService.searchSkills(keyword)
                 : skillService.searchSkills(keyword, page, size, categoryId);
@@ -81,7 +80,7 @@ public class SkillController {
             @RequestParam(value = "q", required = false, defaultValue = "") String keyword,
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "1000") int size,
-            @RequestParam(value = "categoryId", required = false) UUID categoryId) {
+            @RequestParam(value = "categoryId", required = false) Long categoryId) {
         ListDataRes<SkillResponse> result = (size >= 1000 && categoryId == null)
                 ? skillService.searchSkills(keyword)
                 : skillService.searchSkills(keyword, page, size, categoryId);
@@ -96,7 +95,7 @@ public class SkillController {
 
     @GetMapping("/category/{categoryId}")
     public ResponseEntity<ApiResponse<ListDataRes<SkillResponse>>> getSkillsByCategory(
-            @PathVariable("categoryId") UUID categoryId,
+            @PathVariable("categoryId") Long categoryId,
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "1000") int size) {
         ListDataRes<SkillResponse> result = (size >= 1000)
@@ -112,7 +111,7 @@ public class SkillController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteSkill(@PathVariable("id") UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteSkill(@PathVariable("id") Long id) {
         skillService.deleteSkill(id);
         return ResponseEntity
                 .status(SuccessCode.SKILL_DELETED.getStatus())
@@ -124,7 +123,7 @@ public class SkillController {
     }
 
     @PostMapping("/batch")
-    public ResponseEntity<ApiResponse<List<SkillResponse>>> getSkillsBatch(@RequestBody List<UUID> ids) {
+    public ResponseEntity<ApiResponse<List<SkillResponse>>> getSkillsBatch(@RequestBody List<Long> ids) {
         List<SkillResponse> result = skillService.getSkillsByIds(ids);
         return ResponseEntity
                 .status(SuccessCode.GET_SUCCESS.getStatus())

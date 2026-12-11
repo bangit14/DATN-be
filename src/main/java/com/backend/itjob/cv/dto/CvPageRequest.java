@@ -7,7 +7,6 @@ import lombok.EqualsAndHashCode;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -37,7 +36,7 @@ public class CvPageRequest extends BasePageQuery {
     /**
      * Filter by student / candidate ID
      */
-    private UUID studentId;
+    private Long studentId;
 
     /**
      * Filter by isDefault status

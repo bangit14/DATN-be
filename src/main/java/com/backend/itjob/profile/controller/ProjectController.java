@@ -12,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates/me/projects")
@@ -26,7 +25,7 @@ public class ProjectController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody ProjectCreateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         ProjectResponse response = projectService.create(userId, request);
 
         return ResponseEntity
@@ -41,10 +40,10 @@ public class ProjectController {
     @PutMapping("/{projectId}")
     public ResponseEntity<ApiResponse<ProjectResponse>> update(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("projectId") UUID projectId,
+            @PathVariable("projectId") Long projectId,
             @RequestBody ProjectUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         ProjectResponse response = projectService.update(userId, projectId, request);
 
         return ResponseEntity
@@ -60,7 +59,7 @@ public class ProjectController {
     public ResponseEntity<ApiResponse<List<ProjectResponse>>> getAll(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         List<ProjectResponse> projects = projectService.getAllByCandidate(userId);
 
         return ResponseEntity
@@ -75,9 +74,9 @@ public class ProjectController {
     @DeleteMapping("/{projectId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("projectId") UUID projectId)
+            @PathVariable("projectId") Long projectId)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         projectService.delete(userId, projectId);
 
         return ResponseEntity

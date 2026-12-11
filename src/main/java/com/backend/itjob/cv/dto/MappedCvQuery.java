@@ -5,7 +5,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -15,7 +14,7 @@ public class MappedCvQuery extends BasePageQuery {
     private boolean haveFilter;
     private List<GroupMappedCvFieldFilter> filters;
     private String keyword;
-    private UUID studentId;
+    private Long studentId;
     private Boolean isDefault;
     private String nlpStatus;
     private String educationLevel;

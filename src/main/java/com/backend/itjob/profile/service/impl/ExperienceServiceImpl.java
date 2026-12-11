@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -35,7 +34,7 @@ public class ExperienceServiceImpl extends ServiceImpl<ExperienceDbMapper, Exper
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public ExperienceResponse create(UUID userId, ExperienceCreateRequest request) {
+    public ExperienceResponse create(Long userId, ExperienceCreateRequest request) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -45,7 +44,6 @@ public class ExperienceServiceImpl extends ServiceImpl<ExperienceDbMapper, Exper
 
         Experience experience = experienceMapper.toEntity(request);
         if (experience.getId() == null) {
-            experience.setId(UUID.randomUUID());
         }
         if (experience.getCreatedAt() == null) {
             experience.setCreatedAt(Instant.now());
@@ -61,7 +59,7 @@ public class ExperienceServiceImpl extends ServiceImpl<ExperienceDbMapper, Exper
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public ExperienceResponse update(UUID userId, UUID experienceId, ExperienceUpdateRequest request) {
+    public ExperienceResponse update(Long userId, Long experienceId, ExperienceUpdateRequest request) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -87,7 +85,7 @@ public class ExperienceServiceImpl extends ServiceImpl<ExperienceDbMapper, Exper
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
-    public List<ExperienceResponse> getAllByCandidate(UUID userId) {
+    public List<ExperienceResponse> getAllByCandidate(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -106,7 +104,7 @@ public class ExperienceServiceImpl extends ServiceImpl<ExperienceDbMapper, Exper
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public void delete(UUID userId, UUID experienceId) {
+    public void delete(Long userId, Long experienceId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );

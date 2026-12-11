@@ -6,11 +6,11 @@
             resultType="com.backend.itjob.cv.entity.CV">
         select t0.*
         from cvs t0
-        left join cv_norm t1 on t0.id = t1.cv_id
-        where 1 = 1
+        left join cv_norms t1 on t0.id = t1.cv_id
+        where t0.deleted_at is null
         and exists (
             select 1 from candidate_profiles p
-            where p.user_id = t0.student_id and p.profile_visibility = 'PUBLIC'
+            where p.user_id = t0.user_id and p.profile_visibility = 'PUBLIC'
         )
         <if test="query.keyword != null and query.keyword.trim() != ''">
             and (
@@ -19,7 +19,7 @@
             )
         </if>
         <if test="query.studentId != null">
-            and t0.student_id = #{query.studentId}
+            and t0.user_id = #{query.studentId}
         </if>
         <if test="query.isDefault != null">
             and t0.is_default = #{query.isDefault}

@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -45,7 +44,6 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
         }
 
         Skill skill = new Skill();
-        skill.setId(UUID.randomUUID());
         skill.setName(request.getName().trim());
         skill.setCategoryId(category.getId());
         skill.setDescription(request.getDescription());
@@ -60,7 +58,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional
-    public SkillResponse updateSkill(UUID id, UpdateSkillRequest request) {
+    public SkillResponse updateSkill(Long id, UpdateSkillRequest request) {
         Skill skill = skillDbMapper.selectById(id);
         if (skill == null) {
             throw new RuntimeException("Không tìm thấy kỹ năng");
@@ -100,7 +98,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public SkillResponse getSkill(UUID id) {
+    public SkillResponse getSkill(Long id) {
         Skill skill = skillDbMapper.selectById(id);
         if (skill == null) {
             throw new RuntimeException("Không tìm thấy kỹ năng");
@@ -138,7 +136,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional(readOnly = true)
-    public List<SkillResponse> getSkillsByCategory(UUID categoryId) {
+    public List<SkillResponse> getSkillsByCategory(Long categoryId) {
         List<Skill> skills = skillDbMapper.selectList(
                 new LambdaQueryWrapper<Skill>().eq(Skill::getCategoryId, categoryId)
         );
@@ -150,7 +148,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     @Override
     @Transactional
-    public void deleteSkill(UUID id) {
+    public void deleteSkill(Long id) {
         Skill skill = skillDbMapper.selectById(id);
         if (skill == null) {
             throw new RuntimeException("Không tìm thấy kỹ năng");
@@ -160,7 +158,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
 
     private void populateCategories(List<Skill> skills) {
         if (skills == null || skills.isEmpty()) return;
-        List<UUID> categoryIds = skills.stream()
+        List<Long> categoryIds = skills.stream()
                 .map(Skill::getCategoryId)
                 .filter(cid -> cid != null)
                 .distinct()
@@ -168,7 +166,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
         if (categoryIds.isEmpty()) return;
 
         List<SkillCategory> categories = categoryDbMapper.selectBatchIds(categoryIds);
-        Map<UUID, SkillCategory> categoryMap = categories.stream()
+        Map<Long, SkillCategory> categoryMap = categories.stream()
                 .collect(Collectors.toMap(SkillCategory::getId, c -> c));
 
         skills.forEach(s -> {

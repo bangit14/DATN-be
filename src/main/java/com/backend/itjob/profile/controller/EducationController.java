@@ -12,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates/me/educations")
@@ -26,7 +25,7 @@ public class EducationController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody EducationCreateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         EducationResponse response = educationService.create(userId, request);
 
         return ResponseEntity
@@ -41,10 +40,10 @@ public class EducationController {
     @PutMapping("/{educationId}")
     public ResponseEntity<ApiResponse<EducationResponse>> update(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("educationId") UUID educationId,
+            @PathVariable("educationId") Long educationId,
             @RequestBody EducationUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         EducationResponse response = educationService.update(userId, educationId, request);
 
         return ResponseEntity
@@ -60,7 +59,7 @@ public class EducationController {
     public ResponseEntity<ApiResponse<List<EducationResponse>>> getAll(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         List<EducationResponse> educations = educationService.getAllByCandidate(userId);
 
         return ResponseEntity
@@ -75,9 +74,9 @@ public class EducationController {
     @DeleteMapping("/{educationId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("educationId") UUID educationId)
+            @PathVariable("educationId") Long educationId)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         educationService.delete(userId, educationId);
 
         return ResponseEntity

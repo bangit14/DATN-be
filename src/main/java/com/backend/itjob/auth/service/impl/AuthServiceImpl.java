@@ -9,14 +9,12 @@ import com.backend.itjob.auth.dto.request.LogoutRequest;
 import com.backend.itjob.auth.dto.request.RegisterRequest;
 import com.backend.itjob.auth.dto.response.AccountResponse;
 import com.backend.itjob.auth.dto.response.AuthResponse;
-import com.backend.itjob.auth.entity.RefreshToken;
 import com.backend.itjob.auth.entity.UserAccount;
 import com.backend.itjob.auth.enums.AccountStatus;
 import com.backend.itjob.auth.enums.AccountType;
 import com.backend.itjob.auth.enums.ErrorCode;
 import com.backend.itjob.auth.enums.Role;
 import com.backend.itjob.auth.exception.AppException;
-import com.backend.itjob.auth.mapper.db.RefreshTokenMapper;
 import com.backend.itjob.auth.mapper.db.UserAccountMapper;
 import com.backend.itjob.auth.service.AuthService;
 import com.backend.itjob.auth.service.TokenService;
@@ -46,14 +44,12 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount> implements AuthService {
     private final UserAccountMapper userAccountMapper;
-    private final RefreshTokenMapper refreshTokenMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final TokenService tokenService;
@@ -88,7 +84,6 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
 
         UserAccount user = new UserAccount();
         BeanUtils.copyProperties(request, user);
-        user.setId(UUID.randomUUID());
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setAccountType(AccountType.DEFAULT);
@@ -266,7 +261,6 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
         Role targetRole = (requestedRole != null) ? requestedRole : Role.CANDIDATE;
 
         UserAccount user = new UserAccount();
-        user.setId(UUID.randomUUID());
         user.setEmail(googleUser.email());
         user.setPasswordHash(null);
         user.setRole(targetRole);
@@ -303,7 +297,7 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
      * The surrounding transaction also rolls this insert back; this explicit delete
      * protects deployments where transaction management is misconfigured.
      */
-    private void compensateGoogleUserCreation(UUID userId) {
+    private void compensateGoogleUserCreation(Long userId) {
         try {
             userAccountMapper.deleteById(userId);
             log.info("Compensated failed Google registration by deleting userId={}", userId);
@@ -315,23 +309,15 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
     private record GoogleUserInfo(String email, String name, String picture) {}
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public void logout(LogoutRequest request) {
         Objects.requireNonNull(request, "Logout request must not be null");
-        RefreshToken token = refreshTokenMapper.selectOne(
-                new LambdaQueryWrapper<RefreshToken>()
-                        .eq(RefreshToken::getToken, request.getRefreshToken())
-        );
-        if (token != null) {
-            token.setRevoked(true);
-            refreshTokenMapper.updateById(token);
-        }
+        tokenService.revokeRefreshToken(request.getRefreshToken());
     }
 
-    private String getFullNameFromProfile(UUID userId, String role) {
+    private String getFullNameFromProfile(Long userId, String role) {
         try {
             String name = switch (role) {
-                case "CANDIDATE", "STUDENT" -> candidateService.getFullNameByUserId(userId);
+                case "CANDIDATE" -> candidateService.getFullNameByUserId(userId);
                 case "EMPLOYER" -> employerService.getFullNameByUserId(userId);
                 default -> null;
             };
@@ -360,7 +346,7 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
 
         if (user == null) {
             try {
-                user = userAccountMapper.selectById(UUID.fromString(currentPrincipal));
+                user = userAccountMapper.selectById(Long.valueOf(currentPrincipal));
             } catch (IllegalArgumentException ignored) {
             }
         }
@@ -395,7 +381,7 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
         String principal = authentication.getName();
         UserAccount user = null;
         try {
-            user = userAccountMapper.selectById(UUID.fromString(principal));
+            user = userAccountMapper.selectById(Long.valueOf(principal));
         } catch (Exception e) {
             user = userAccountMapper.selectOne(
                     new LambdaQueryWrapper<UserAccount>()

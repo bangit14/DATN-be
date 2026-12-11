@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,9 +12,9 @@ import java.util.UUID;
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class SkillResponse {
-    private UUID id;
+    private Long id;
     private String name;
-    private UUID categoryId;
+    private Long categoryId;
     private String categoryName;
     private SkillCategoryResponse category;
     private String description;

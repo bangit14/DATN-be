@@ -25,7 +25,6 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,7 +36,7 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
     private final SkillDbMapper skillDbMapper;
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
     public SkillCategoryResponse createCategory(CreateCategoryRequest request) {
         Objects.requireNonNull(request, "Request must not be null");
@@ -64,9 +63,9 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public SkillCategoryResponse updateCategory(UUID id, UpdateCategoryRequest request) {
+    public SkillCategoryResponse updateCategory(Long id, UpdateCategoryRequest request) {
         Objects.requireNonNull(id, "ID must not be null");
         Objects.requireNonNull(request, "Request must not be null");
         log.info("Updating skill category id={}", id);
@@ -100,9 +99,9 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public void deleteCategory(UUID id) {
+    public void deleteCategory(Long id) {
         Objects.requireNonNull(id, "ID must not be null");
         log.info("Deleting skill category id={}", id);
 
@@ -123,7 +122,7 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
 
     @Override
     @Transactional(readOnly = true)
-    public SkillCategoryResponse getCategory(UUID id) {
+    public SkillCategoryResponse getCategory(Long id) {
         Objects.requireNonNull(id, "ID must not be null");
         SkillCategory category = skillCategoryDbMapper.selectById(id);
         if (category == null) {

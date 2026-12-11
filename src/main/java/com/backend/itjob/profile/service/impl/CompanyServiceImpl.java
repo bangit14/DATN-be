@@ -23,7 +23,6 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,11 +38,11 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
         return value != null && !value.isBlank() ? value.trim() : null;
     }
 
-    private String generateTaxCode(UUID id) {
+    private String generateTaxCode(Long id) {
         return "ITJ-" + id.toString().replace("-", "").substring(0, 16).toUpperCase();
     }
 
-    private String buildSlug(String name, UUID id) {
+    private String buildSlug(String name, Long id) {
         String base = name == null ? "company" : name.toLowerCase()
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-|-$)", "");
@@ -54,7 +53,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('EMPLOYER')")
-    public CompanyResponse updateByUser(UUID userId, CompanyUpdateRequest request) {
+    public CompanyResponse updateByUser(Long userId, CompanyUpdateRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(request, "request must not be null");
         log.info("Updating company by employer userId={}", userId);
@@ -96,7 +95,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('EMPLOYER')")
-    public CompanyResponse getByUserId(UUID userId) {
+    public CompanyResponse getByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Employer employer = employerDbMapper.selectOne(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, userId)
@@ -115,7 +114,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
 
     @Override
     @Transactional(readOnly = true)
-    public CompanyResponse getById(UUID companyId) {
+    public CompanyResponse getById(Long companyId) {
         Objects.requireNonNull(companyId, "companyId must not be null");
         Company company = companyDbMapper.selectById(companyId);
         if (company == null) {
@@ -140,7 +139,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
 
     @Override
     @Transactional(readOnly = true)
-    public List<CompanyBasicResponse> getBasicBatch(List<UUID> ids) {
+    public List<CompanyBasicResponse> getBasicBatch(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();
         }

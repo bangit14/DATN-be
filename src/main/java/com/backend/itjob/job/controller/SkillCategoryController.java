@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/skill/v1/categories")
@@ -37,7 +36,7 @@ public class SkillCategoryController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<SkillCategoryResponse>> updateCategory(@PathVariable("id") UUID id,
+    public ResponseEntity<ApiResponse<SkillCategoryResponse>> updateCategory(@PathVariable("id") Long id,
                                                                              @RequestBody @Valid UpdateCategoryRequest request) {
         SkillCategoryResponse result = categoryService.updateCategory(id, request);
         return ResponseEntity
@@ -69,7 +68,7 @@ public class SkillCategoryController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<SkillCategoryResponse>> getCategory(@PathVariable("id") UUID id) {
+    public ResponseEntity<ApiResponse<SkillCategoryResponse>> getCategory(@PathVariable("id") Long id) {
         SkillCategoryResponse result = categoryService.getCategory(id);
         return ResponseEntity
                 .status(SuccessCode.GET_SUCCESS.getStatus())
@@ -82,7 +81,7 @@ public class SkillCategoryController {
 
     @GetMapping("/{id}/skills")
     public ResponseEntity<ApiResponse<ListDataRes<SkillResponse>>> getSkillsByCategory(
-            @PathVariable("id") UUID id,
+            @PathVariable("id") Long id,
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "1000") int size
     ) {
@@ -100,7 +99,7 @@ public class SkillCategoryController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable("id") UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable("id") Long id) {
         categoryService.deleteCategory(id);
         return ResponseEntity
                 .status(SuccessCode.CATEGORY_DELETED.getStatus())

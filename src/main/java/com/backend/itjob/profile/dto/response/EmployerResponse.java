@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,8 +12,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class EmployerResponse {
-    private UUID id;
-    private UUID userId;
+    private Long id;
+    private Long userId;
     private String name;
     private Gender gender;
     private String position;

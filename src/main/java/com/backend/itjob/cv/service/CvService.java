@@ -11,7 +11,6 @@ import com.backend.itjob.cv.entity.CV;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface CvService extends IService<CV> {
 
@@ -19,36 +18,36 @@ public interface CvService extends IService<CV> {
 
 
 //  Tải lên một file CV mới, lưu trữ và trả về thông tin tóm tắt.
-    CvSummaryDto uploadExtractAndSaveCv(UUID studentId, String cvName, MultipartFile file);
+    CvSummaryDto uploadExtractAndSaveCv(Long studentId, String cvName, MultipartFile file);
 
 
 //  Tìm tất cả CV (dạng tóm tắt) của một sinh viên.
-    List<CvSummaryDto> findAllByStudentId(UUID studentId);
+    List<CvSummaryDto> findAllByStudentId(Long studentId);
 
 
 //  Tìm thông tin chi tiết của một CV, đồng thời xác thực quyền sở hữu.
-    CvDetailDto findCvDetailById(Long cvId, UUID studentId);
+    CvDetailDto findCvDetailById(Long cvId, Long studentId);
 
-    CvDetailDto createOnlineCv(UUID studentId, OnlineCvRequest request);
+    CvDetailDto createOnlineCv(Long studentId, OnlineCvRequest request);
 
-    CvDetailDto updateOnlineCv(Long cvId, UUID studentId, OnlineCvRequest request);
+    CvDetailDto updateOnlineCv(Long cvId, Long studentId, OnlineCvRequest request);
 
-    CvDetailDto exportOnlineCvPdf(Long cvId, UUID studentId, String htmlContent);
+    CvDetailDto exportOnlineCvPdf(Long cvId, Long studentId, String htmlContent);
 
 
 //  Cập nhật tên của một CV, đồng thời xác thực quyền sở hữu.
-    CvSummaryDto updateCvName(Long cvId, UUID studentId, String newCvName);
+    CvSummaryDto updateCvName(Long cvId, Long studentId, String newCvName);
 
 
 //  Xóa một CV, đồng thời xác thực quyền sở hữu.
-    void deleteCv(Long cvId, UUID studentId);
+    void deleteCv(Long cvId, Long studentId);
 
 
 //  Đặt một CV làm CV mặc định, đồng thời xác thực quyền sở hữu.
-    void setDefaultCv(Long cvId, UUID studentId);
+    void setDefaultCv(Long cvId, Long studentId);
 
     /** Re-run NLP for a CV (e.g. after a FAILED status). Runs asynchronously. */
-    void reprocessCv(Long cvId, UUID studentId);
+    void reprocessCv(Long cvId, Long studentId);
 
 
 //  Lấy dữ liệu có cấu trúc của một CV để gửi cho matching module.

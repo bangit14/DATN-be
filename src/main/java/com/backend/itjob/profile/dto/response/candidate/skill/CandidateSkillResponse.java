@@ -2,7 +2,6 @@ package com.backend.itjob.profile.dto.response.candidate.skill;
 
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -10,8 +9,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class CandidateSkillResponse {
-    private UUID id;
-    private UUID skillId;
+    private Long id;
+    private Long skillId;
     private String skillName;
     private String categoryName;
     private String level;

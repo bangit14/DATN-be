@@ -13,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates/me/social-links")
@@ -27,7 +26,7 @@ public class SocialLinkController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody @Valid SocialLinkCreateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         SocialLinkResponse response = socialLinkService.create(userId, request);
 
         return ResponseEntity
@@ -42,10 +41,10 @@ public class SocialLinkController {
     @PutMapping("/{socialLinkId}")
     public ResponseEntity<ApiResponse<SocialLinkResponse>> update(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("socialLinkId") UUID socialLinkId,
+            @PathVariable("socialLinkId") Long socialLinkId,
             @RequestBody SocialLinkUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         SocialLinkResponse response = socialLinkService.update(userId, socialLinkId, request);
 
         return ResponseEntity
@@ -61,7 +60,7 @@ public class SocialLinkController {
     public ResponseEntity<ApiResponse<List<SocialLinkResponse>>> getAll(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         List<SocialLinkResponse> links = socialLinkService.getAllByCandidate(userId);
 
         return ResponseEntity
@@ -76,9 +75,9 @@ public class SocialLinkController {
     @DeleteMapping("/{socialLinkId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("socialLinkId") UUID socialLinkId)
+            @PathVariable("socialLinkId") Long socialLinkId)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         socialLinkService.delete(userId, socialLinkId);
 
         return ResponseEntity

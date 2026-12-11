@@ -3,7 +3,6 @@ package com.backend.itjob.job.dto.response;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -11,7 +10,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class SkillCategoryResponse {
-    private UUID id;
+    private Long id;
     private String name;
     private String description;
     private Instant createdAt;

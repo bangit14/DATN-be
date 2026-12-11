@@ -12,7 +12,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/skills")
@@ -22,19 +21,19 @@ public class SkillController {
     private final SkillService skillService;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SkillResponse> createSkill(@RequestBody @Valid CreateSkillRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(skillService.createSkill(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('SYSTEM_ADMIN')")
-    public ResponseEntity<SkillResponse> updateSkill(@PathVariable("id") UUID id, @RequestBody @Valid UpdateSkillRequest request) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SkillResponse> updateSkill(@PathVariable("id") Long id, @RequestBody @Valid UpdateSkillRequest request) {
         return ResponseEntity.ok(skillService.updateSkill(id, request));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SkillResponse> getSkill(@PathVariable("id") UUID id) {
+    public ResponseEntity<SkillResponse> getSkill(@PathVariable("id") Long id) {
         return ResponseEntity.ok(skillService.getSkill(id));
     }
 
@@ -44,7 +43,7 @@ public class SkillController {
     }
 
     @GetMapping("/category/{categoryId}")
-    public ResponseEntity<List<SkillResponse>> getSkillsByCategory(@PathVariable("categoryId") UUID categoryId) {
+    public ResponseEntity<List<SkillResponse>> getSkillsByCategory(@PathVariable("categoryId") Long categoryId) {
         return ResponseEntity.ok(skillService.getSkillsByCategory(categoryId));
     }
 
@@ -54,8 +53,8 @@ public class SkillController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('SYSTEM_ADMIN')")
-    public ResponseEntity<Void> deleteSkill(@PathVariable("id") UUID id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteSkill(@PathVariable("id") Long id) {
         skillService.deleteSkill(id);
         return ResponseEntity.noContent().build();
     }

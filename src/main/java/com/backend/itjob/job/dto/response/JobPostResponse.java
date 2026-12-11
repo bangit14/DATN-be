@@ -6,7 +6,6 @@ import lombok.*;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -14,7 +13,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class JobPostResponse {
-    private UUID id;
+    private Long id;
     private String title;
     private String position;
     private String description;
@@ -26,11 +25,9 @@ public class JobPostResponse {
     private String location;
     private WorkMode workMode;
     private PostStatus status;
-    /** AI processing of the JD: PENDING | DONE | FAILED, null before approval. */
-    private String aiStatus;
 
-    private UUID companyId;
-    private UUID postedBy;
+    private Long companyId;
+    private Long postedBy;
 
     private Instant createdAt;
     private Instant updatedAt;

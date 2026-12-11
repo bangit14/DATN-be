@@ -4,20 +4,19 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @TableName("candidate_skills")
 @Data
 public class CandidateSkill {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    private UUID candidateId;
+    private Long candidateId;
 
     @TableField(exist = false)
     private Candidate candidate;
 
-    private UUID skillId;
+    private Long skillId;
 
     @TableField(exist = false)
     private Skill skill;

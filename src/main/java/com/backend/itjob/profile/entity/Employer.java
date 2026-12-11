@@ -5,18 +5,17 @@ import com.backend.itjob.profile.enums.Gender;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @TableName("employers")
 @Data
 public class Employer {
 
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    private UUID userId;
+    private Long userId;
 
-    private UUID companyId;
+    private Long companyId;
 
     @TableField(exist = false)
     private Company company;
@@ -33,6 +32,8 @@ public class Employer {
 
     @TableField("is_admin")
     private boolean admin = false;
+
+    private String status = "ACTIVE";
 
     private Instant createdAt;
 

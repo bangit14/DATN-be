@@ -3,7 +3,6 @@ package com.backend.itjob.profile.dto.request;
 import com.backend.itjob.profile.enums.Gender;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -16,5 +15,5 @@ public class EmployerRequest {
     private String position;
 
     // phục vụ join company trong onboarding
-    private UUID companyId;
+    private Long companyId;
 }

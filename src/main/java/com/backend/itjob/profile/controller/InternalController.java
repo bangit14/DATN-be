@@ -21,7 +21,7 @@ public class InternalController {
     private final S3FileStorageService s3FileStorageService;
 
     @PostMapping("/companies/logo-upload")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> uploadCompanyLogo(
             @RequestParam("file") MultipartFile file
     ) throws IOException {

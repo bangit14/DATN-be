@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -16,9 +15,9 @@ import java.util.UUID;
 public class EmployerCvResponse {
 
     private Long id;
-    private UUID studentId;
+    private Long studentId;
     private String cvName;
-    private UUID templateId;
+    private Long templateId;
     private String cvUrl;
     private String pdfUrl;
     private boolean isDefault;

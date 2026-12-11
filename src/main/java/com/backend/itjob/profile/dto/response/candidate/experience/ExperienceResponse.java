@@ -3,7 +3,6 @@ package com.backend.itjob.profile.dto.response.candidate.experience;
 import lombok.*;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -11,7 +10,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class ExperienceResponse {
-    private UUID id;
+    private Long id;
     private String companyName;
     private String position;
     private String description;

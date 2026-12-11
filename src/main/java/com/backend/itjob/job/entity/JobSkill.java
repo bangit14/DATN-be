@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.backend.itjob.job.enums.ImportanceLevel;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,17 +12,17 @@ import java.util.UUID;
 @Builder
 @TableName("job_skills")
 public class JobSkill {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("job_id")
-    private UUID jobId;
+    private Long jobId;
 
     @TableField(exist = false)
     private JobPost jobPost;
 
     @TableField("skill_id")
-    private UUID skillId;
+    private Long skillId;
 
     @TableField("importance_level")
     private ImportanceLevel importanceLevel;

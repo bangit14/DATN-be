@@ -42,10 +42,10 @@ public class QueryFilterUtils {
                     queryWrapper.notLike(hasValue, column, value);
                     break;
                 case AT_LEAST:
-                    queryWrapper.le(hasValue, column, value);
+                    queryWrapper.ge(hasValue, column, value);
                     break;
                 case AT_BEST:
-                    queryWrapper.ge(hasValue, column, value);
+                    queryWrapper.le(hasValue, column, value);
                     break;
                 case IN:
                     if (hasValue) {

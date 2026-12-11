@@ -4,7 +4,6 @@ import com.backend.itjob.matching.dto.JobMatchResult;
 import com.backend.itjob.matching.dto.JobMatchingRequest;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface MatchingService {
 
@@ -15,5 +14,5 @@ public interface MatchingService {
      * @param request matching request (cvId, desired location, filters)
      * @return ranked list of matching jobs
      */
-    List<JobMatchResult> matchJobs(UUID userId, JobMatchingRequest request);
+    List<JobMatchResult> matchJobs(Long userId, JobMatchingRequest request);
 }

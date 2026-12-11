@@ -4,17 +4,17 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.backend.itjob.profile.enums.Degree;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
 @TableName("candidate_educations")
 @Data
 public class Education {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
-    private UUID candidateId;
+    private Long candidateId;
 
     @TableField(exist = false)
     private Candidate candidate;
@@ -27,6 +27,10 @@ public class Education {
     private Degree degree;
 
     private Float gpa;
+
+    private BigDecimal gpaScale = BigDecimal.valueOf(4.0);
+
+    private Boolean isCurrent = false;
 
     private String description;
 

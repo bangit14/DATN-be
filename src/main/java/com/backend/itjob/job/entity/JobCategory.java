@@ -3,7 +3,6 @@ package com.backend.itjob.job.entity;
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -12,8 +11,8 @@ import java.util.UUID;
 @Builder
 @TableName("job_categories")
 public class JobCategory {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("name")
     private String name;
@@ -22,5 +21,5 @@ public class JobCategory {
     private String slug;
 
     @TableField("parent_id")
-    private UUID parentId;
+    private Long parentId;
 }

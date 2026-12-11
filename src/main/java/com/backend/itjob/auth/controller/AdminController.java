@@ -14,12 +14,11 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth/v1/admin")
 @RequiredArgsConstructor
-@PreAuthorize("hasAuthority('SUPER_ADMIN') or hasAuthority('ROLE_SUPER_ADMIN') or hasAuthority('SYSTEM_ADMIN') or hasAuthority('ROLE_SYSTEM_ADMIN')")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
     private final AdminService adminService;
@@ -39,7 +38,7 @@ public class AdminController {
 
 
     @GetMapping("/users/{userId}")
-    public ResponseEntity<ApiResponse<?>> getUserDetail(@PathVariable("userId") UUID userId) {
+    public ResponseEntity<ApiResponse<?>> getUserDetail(@PathVariable("userId") Long userId) {
         return ResponseEntity.ok(ApiResponse.success("ADMIN_201", "Get user detail success",
                 adminService.getUserDetail(userId)));
     }
@@ -47,7 +46,7 @@ public class AdminController {
     // ========== B) STATUS ==========
     @PatchMapping("/users/{userId}/status")
     public ResponseEntity<ApiResponse<?>> updateUserStatus(
-            @PathVariable("userId") UUID userId,
+            @PathVariable("userId") Long userId,
             @RequestBody UpdateUserStatusRequest req
     ) {
         return ResponseEntity.ok(ApiResponse.success("ADMIN_203", "Update user status success",
@@ -57,7 +56,7 @@ public class AdminController {
     // ========== C) ROLE ==========
     @PatchMapping("/users/{userId}/role")
     public ResponseEntity<ApiResponse<?>> updateUserRole(
-            @PathVariable("userId") UUID userId,
+            @PathVariable("userId") Long userId,
             @RequestBody UpdateUserRoleRequest req
     ) {
         return ResponseEntity.ok(ApiResponse.success("ADMIN_204", "Update user role success",

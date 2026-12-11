@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -17,14 +16,14 @@ public class CV {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    @TableField("student_id")
-    private UUID studentId;
+    @TableField("user_id")
+    private Long studentId;
 
     @TableField("cv_name")
     private String cvName;
 
     @TableField("template_id")
-    private UUID templateId;
+    private Long templateId;
 
     @TableField("template_key")
     private String templateKey;
@@ -46,6 +45,12 @@ public class CV {
 
     @TableField("raw_text")
     private String rawText;
+
+    @TableField("file_hash")
+    private String fileHash;
+
+    @TableField("deleted_at")
+    private OffsetDateTime deletedAt;
 
     @TableField("nlp_status")
     private String nlpStatus;

@@ -12,7 +12,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -20,8 +19,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class CandidateResponse {
-    private UUID id;
-    private UUID userId;
+    private Long id;
+    private Long userId;
     private String fullName;
     private String avatarUrl;
     private String cvUrl;

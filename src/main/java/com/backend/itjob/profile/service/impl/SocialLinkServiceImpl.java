@@ -10,7 +10,6 @@ import com.backend.itjob.profile.enums.ErrorCode;
 import com.backend.itjob.profile.exception.AppException;
 import com.backend.itjob.profile.mapper.SocialLinkMapper;
 import com.backend.itjob.profile.mapper.db.CandidateDbMapper;
-import com.backend.itjob.profile.mapper.db.SocialLinkDbMapper;
 import com.backend.itjob.profile.service.SocialLinkService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,68 +17,64 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 import java.util.stream.Collectors;
-
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class SocialLinkServiceImpl extends ServiceImpl<SocialLinkDbMapper, SocialLink> implements SocialLinkService {
+public class SocialLinkServiceImpl implements SocialLinkService {
 
-    private final SocialLinkDbMapper socialLinkDbMapper;
     private final SocialLinkMapper socialLinkMapper;
     private final CandidateDbMapper candidateDbMapper;
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public SocialLinkResponse create(UUID userId, SocialLinkCreateRequest request) {
-        Candidate candidate = candidateDbMapper.selectOne(
-                new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
-        );
-        if (candidate == null) {
-            throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
-        }
+    public SocialLinkResponse create(Long userId, SocialLinkCreateRequest request) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<SocialLink> links = mutableLinks(candidate);
+
+        long nextId = links.stream()
+                .map(SocialLink::getId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
 
         SocialLink socialLink = socialLinkMapper.toEntity(request);
-        if (socialLink.getId() == null) {
-            socialLink.setId(UUID.randomUUID());
-        }
-        if (socialLink.getCreatedAt() == null) {
-            socialLink.setCreatedAt(Instant.now());
-        }
-        if (socialLink.getUpdatedAt() == null) {
-            socialLink.setUpdatedAt(Instant.now());
-        }
+        socialLink.setId(nextId);
         socialLink.setCandidateId(candidate.getId());
+        Instant now = Instant.now();
+        socialLink.setCreatedAt(now);
+        socialLink.setUpdatedAt(now);
 
-        socialLinkDbMapper.insert(socialLink);
+        links.add(socialLink);
+        candidate.setSocialLinks(links);
+        candidate.setUpdatedAt(now);
+        candidateDbMapper.updateById(candidate);
+
         return socialLinkMapper.toResponse(socialLink);
     }
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public SocialLinkResponse update(UUID userId, UUID linkId, SocialLinkUpdateRequest request) {
-        Candidate candidate = candidateDbMapper.selectOne(
-                new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
-        );
-        if (candidate == null) {
-            throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
-        }
+    public SocialLinkResponse update(Long userId, Long linkId, SocialLinkUpdateRequest request) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<SocialLink> links = mutableLinks(candidate);
 
-        SocialLink socialLink = socialLinkDbMapper.selectOne(
-                new LambdaQueryWrapper<SocialLink>()
-                        .eq(SocialLink::getId, linkId)
-                        .eq(SocialLink::getCandidateId, candidate.getId())
-        );
-        if (socialLink == null) {
-            throw new AppException(ErrorCode.SOCIAL_LINK_NOT_FOUND);
-        }
+        SocialLink socialLink = links.stream()
+                .filter(l -> Objects.equals(l.getId(), linkId))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.SOCIAL_LINK_NOT_FOUND));
 
         socialLinkMapper.updateEntity(socialLink, request);
-        socialLinkDbMapper.updateById(socialLink);
+        Instant now = Instant.now();
+        socialLink.setUpdatedAt(now);
+        candidate.setSocialLinks(links);
+        candidate.setUpdatedAt(now);
+        candidateDbMapper.updateById(candidate);
 
         return socialLinkMapper.toResponse(socialLink);
     }
@@ -87,42 +82,45 @@ public class SocialLinkServiceImpl extends ServiceImpl<SocialLinkDbMapper, Socia
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
-    public List<SocialLinkResponse> getAllByCandidate(UUID userId) {
+    public List<SocialLinkResponse> getAllByCandidate(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
-        if (candidate == null) {
+        if (candidate == null || candidate.getSocialLinks() == null) {
             return List.of();
         }
-
-        List<SocialLink> list = socialLinkDbMapper.selectList(
-                new LambdaQueryWrapper<SocialLink>().eq(SocialLink::getCandidateId, candidate.getId())
-        );
-
-        return list.stream()
+        return candidate.getSocialLinks().stream()
                 .map(socialLinkMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public void delete(UUID userId, UUID linkId) {
+    public void delete(Long userId, Long linkId) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<SocialLink> links = mutableLinks(candidate);
+
+        boolean removed = links.removeIf(l -> Objects.equals(l.getId(), linkId));
+        if (!removed) {
+            throw new AppException(ErrorCode.SOCIAL_LINK_NOT_FOUND);
+        }
+
+        candidate.setSocialLinks(links);
+        candidate.setUpdatedAt(Instant.now());
+        candidateDbMapper.updateById(candidate);
+    }
+
+    private Candidate findCandidateOrThrow(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
         if (candidate == null) {
             throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
         }
+        return candidate;
+    }
 
-        SocialLink socialLink = socialLinkDbMapper.selectOne(
-                new LambdaQueryWrapper<SocialLink>()
-                        .eq(SocialLink::getId, linkId)
-                        .eq(SocialLink::getCandidateId, candidate.getId())
-        );
-        if (socialLink == null) {
-            throw new AppException(ErrorCode.SOCIAL_LINK_NOT_FOUND);
-        }
-
-        socialLinkDbMapper.deleteById(linkId);
+    private List<SocialLink> mutableLinks(Candidate candidate) {
+        return candidate.getSocialLinks() != null ? new ArrayList<>(candidate.getSocialLinks()) : new ArrayList<>();
     }
 }

@@ -1,18 +1,18 @@
 package com.backend.itjob.profile.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.backend.itjob.common.config.PostgresJsonbTypeHandler;
 import lombok.*;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
-@TableName("companies")
+@TableName(value = "companies", autoResultMap = true)
 @Data
 public class Company {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     private String name;
 
@@ -21,6 +21,8 @@ public class Company {
     private String taxCode;
 
     private String industry;
+
+    private Long industryId;
 
     private String description;
 
@@ -42,7 +44,13 @@ public class Company {
 
     private String verificationStatus = "PENDING"; // PENDING | VERIFIED | REJECTED
 
-    private UUID businessLicenseFileId;
+    private String businessLicenseKey;
+
+    private Instant verifiedAt;
+
+    private Long verifiedBy;
+
+    private String rejectionReason;
 
     private Instant createdAt;
 
@@ -51,6 +59,6 @@ public class Company {
     @TableField(exist = false)
     private List<Employer> employers = new ArrayList<>();
 
-    @TableField(exist = false)
+    @TableField(value = "images", typeHandler = PostgresJsonbTypeHandler.class)
     private List<CompanyImage> images = new ArrayList<>();
 }

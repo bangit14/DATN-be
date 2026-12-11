@@ -3,7 +3,6 @@ package com.backend.itjob.profile.dto.response.candidate.project;
 import lombok.*;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -11,7 +10,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class ProjectResponse {
-    private UUID id;
+    private Long id;
     private String projectName;
     private String role;
     private String projectUrl;

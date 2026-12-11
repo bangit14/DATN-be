@@ -4,7 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -16,7 +15,7 @@ public class CreateSkillRequest {
     private String name;
 
     @NotNull(message = "ID danh mục không được để trống")
-    private UUID categoryId;
+    private Long categoryId;
 
     private String description;
 }

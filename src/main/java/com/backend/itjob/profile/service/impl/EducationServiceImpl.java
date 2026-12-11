@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -35,7 +34,7 @@ public class EducationServiceImpl extends ServiceImpl<EducationDbMapper, Educati
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public EducationResponse create(UUID userId, EducationCreateRequest request) {
+    public EducationResponse create(Long userId, EducationCreateRequest request) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -45,7 +44,6 @@ public class EducationServiceImpl extends ServiceImpl<EducationDbMapper, Educati
 
         Education education = educationMapper.toEntity(request);
         if (education.getId() == null) {
-            education.setId(UUID.randomUUID());
         }
         if (education.getCreatedAt() == null) {
             education.setCreatedAt(Instant.now());
@@ -61,7 +59,7 @@ public class EducationServiceImpl extends ServiceImpl<EducationDbMapper, Educati
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public EducationResponse update(UUID userId, UUID educationId, EducationUpdateRequest request) {
+    public EducationResponse update(Long userId, Long educationId, EducationUpdateRequest request) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -87,7 +85,7 @@ public class EducationServiceImpl extends ServiceImpl<EducationDbMapper, Educati
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
-    public List<EducationResponse> getAllByCandidate(UUID userId) {
+    public List<EducationResponse> getAllByCandidate(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
@@ -106,7 +104,7 @@ public class EducationServiceImpl extends ServiceImpl<EducationDbMapper, Educati
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public void delete(UUID userId, UUID educationId) {
+    public void delete(Long userId, Long educationId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );

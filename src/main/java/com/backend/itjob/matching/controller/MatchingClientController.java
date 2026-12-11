@@ -9,7 +9,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/matching/v1")
@@ -25,11 +24,11 @@ public class MatchingClientController {
      * - Response: list of matched job IDs
      */
     @PostMapping("/find-my-jobs")
-    @PreAuthorize("hasAnyAuthority('STUDENT', 'CANDIDATE')")
+    @PreAuthorize("hasRole('CANDIDATE')")
     public List<JobMatchResult> findMyJobs(
             @AuthenticationPrincipal String userId,
             @RequestBody JobMatchingRequest request
     ) {
-        return matchingService.matchJobs(UUID.fromString(userId), request);
+        return matchingService.matchJobs(Long.valueOf(userId), request);
     }
 }

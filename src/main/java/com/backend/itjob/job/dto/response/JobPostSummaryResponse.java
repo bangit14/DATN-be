@@ -5,7 +5,6 @@ import com.backend.itjob.job.enums.WorkMode;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,7 +12,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class JobPostSummaryResponse {
-    private UUID id;
+    private Long id;
     private String title;
     private String position;
     private String location;

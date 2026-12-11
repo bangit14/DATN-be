@@ -7,13 +7,12 @@ import com.backend.itjob.job.dto.response.ListDataRes;
 import com.backend.itjob.job.dto.response.SkillCategoryResponse;
 import com.backend.itjob.job.entity.SkillCategory;
 
-import java.util.UUID;
 
 public interface SkillCategoryService extends IService<SkillCategory> {
     SkillCategoryResponse createCategory(CreateCategoryRequest request);
-    SkillCategoryResponse updateCategory(UUID id, UpdateCategoryRequest request);
-    void deleteCategory(UUID id);
-    SkillCategoryResponse getCategory(UUID id);
+    SkillCategoryResponse updateCategory(Long id, UpdateCategoryRequest request);
+    void deleteCategory(Long id);
+    SkillCategoryResponse getCategory(Long id);
     ListDataRes<SkillCategoryResponse> getAllCategories();
     ListDataRes<SkillCategoryResponse> getCategoriesPage(int page, int size, String keyword);
 }

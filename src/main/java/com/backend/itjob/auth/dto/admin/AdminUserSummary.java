@@ -6,7 +6,6 @@ import com.backend.itjob.auth.enums.Role;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -14,7 +13,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class AdminUserSummary {
-    private UUID id;
+    private Long id;
     private String email;
     private Role role;
     private AccountType accountType;

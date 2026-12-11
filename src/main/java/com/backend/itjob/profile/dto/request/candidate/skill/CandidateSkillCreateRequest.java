@@ -3,7 +3,6 @@ package com.backend.itjob.profile.dto.request.candidate.skill;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -12,6 +11,6 @@ import java.util.UUID;
 @Builder
 public class CandidateSkillCreateRequest {
     @NotNull(message = "Skill ID không được để trống")
-    private UUID skillId;
+    private Long skillId;
     private String level;
 }

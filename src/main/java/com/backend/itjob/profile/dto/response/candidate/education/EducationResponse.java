@@ -4,7 +4,6 @@ import com.backend.itjob.profile.enums.Degree;
 import lombok.*;
 
 import java.time.LocalDate;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -12,7 +11,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class EducationResponse {
-    private UUID id;
+    private Long id;
     private String school;
     private String major;
     private Degree degree;

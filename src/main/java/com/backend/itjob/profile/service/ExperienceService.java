@@ -5,17 +5,16 @@ import com.backend.itjob.profile.dto.request.candidate.experience.ExperienceUpda
 import com.backend.itjob.profile.dto.response.candidate.experience.ExperienceResponse;
 
 import java.util.List;
-import java.util.UUID;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.backend.itjob.profile.entity.Experience;
 
 public interface ExperienceService extends IService<Experience> {
-    ExperienceResponse create(UUID userId, ExperienceCreateRequest request);
+    ExperienceResponse create(Long userId, ExperienceCreateRequest request);
 
-    ExperienceResponse update(UUID userId, UUID experienceId, ExperienceUpdateRequest request);
+    ExperienceResponse update(Long userId, Long experienceId, ExperienceUpdateRequest request);
 
-    void delete(UUID userId, UUID experienceId);
+    void delete(Long userId, Long experienceId);
 
-    List<ExperienceResponse> getAllByCandidate(UUID userId);
+    List<ExperienceResponse> getAllByCandidate(Long userId);
 }

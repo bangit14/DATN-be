@@ -11,8 +11,8 @@ public enum FilterOpEnum implements PersistentEnum<Integer> {
     DIFFERENT(2, "!=", "DIFFERENT"),
     CONTAINS(3, "like", "CONTAINS"),
     DO_NOT_CONTAIN(4, "not like", "DO_NOT_CONTAIN"),
-    AT_LEAST(5, "<=", "AT_LEAST"),
-    AT_BEST(6, ">=", "AT_BEST"),
+    AT_LEAST(5, ">=", "AT_LEAST"),
+    AT_BEST(6, "<=", "AT_BEST"),
     IN(7, "in", "IN"),
     NOT_IN(8, "not in", "NOT_IN");
 

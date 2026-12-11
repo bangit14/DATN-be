@@ -1,21 +1,21 @@
 package com.backend.itjob.profile.entity;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
-@TableName("candidate_projects")
+/** Embedded JSONB item stored inside candidate_profiles.projects. */
 @Data
 public class Project {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    private Long id;
 
-    private UUID candidateId;
+    private Long candidateId;
 
-    @TableField(exist = false)
+    @JsonIgnore
     private Candidate candidate;
 
     private String name;
@@ -25,6 +25,10 @@ public class Project {
     private String description;
 
     private String projectUrl;
+
+    private String repoUrl;
+
+    private List<String> technologies = new ArrayList<>();
 
     private LocalDate startDate;
 

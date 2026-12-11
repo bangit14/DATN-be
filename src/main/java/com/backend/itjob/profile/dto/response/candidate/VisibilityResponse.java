@@ -2,7 +2,6 @@ package com.backend.itjob.profile.dto.response.candidate;
 
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -10,7 +9,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class VisibilityResponse {
-    private UUID id;
-    private UUID userId;
+    private Long id;
+    private Long userId;
     private boolean publicProfile;
 }

@@ -20,7 +20,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -51,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // Company public
             "/GET:/api/profile/companies",
-            "/GET:/api/profile/companies/{companyId:[0-9a-fA-F-]{36}}",
+            "/GET:/api/profile/companies/{companyId:\\d+}",
 
             // Skill public
             "/GET:/api/skill/v1/categories",
@@ -116,7 +115,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            UUID userId = jwtService.extractUserId(token);
+            Long userId = jwtService.extractUserId(token);
             String role = jwtService.extractRole(token);
 
             List<GrantedAuthority> authorities = new ArrayList<>();

@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,7 +43,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     private void populateCompanies(List<Employer> employers) {
         if (employers == null || employers.isEmpty()) return;
-        List<UUID> companyIds = employers.stream()
+        List<Long> companyIds = employers.stream()
                 .map(Employer::getCompanyId)
                 .filter(Objects::nonNull)
                 .distinct()
@@ -51,7 +52,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
         List<Company> companies = companyDbMapper.selectBatchIds(companyIds);
         if (companies == null) return;
-        Map<UUID, Company> companyMap = companies.stream()
+        Map<Long, Company> companyMap = companies.stream()
                 .collect(Collectors.toMap(Company::getId, c -> c, (a, b) -> a));
 
         employers.forEach(e -> {
@@ -64,7 +65,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('EMPLOYER')")
-    public EmployerResponse getByUserId(UUID userId) {
+    public EmployerResponse getByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Employer employer = employerDbMapper.selectOne(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, userId)
@@ -80,7 +81,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('EMPLOYER')")
-    public EmployerResponse updateMyProfile(UUID userId, EmployerUpdateRequest request) {
+    public EmployerResponse updateMyProfile(Long userId, EmployerUpdateRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(request, "request must not be null");
         log.info("Updating employer profile for userId={}", userId);
@@ -102,7 +103,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("hasRole('EMPLOYER')")
-    public List<EmployerResponse> getAllByCompany(UUID callerUserId, UUID companyId) {
+    public List<EmployerResponse> getAllByCompany(Long callerUserId, Long companyId) {
         Objects.requireNonNull(companyId, "companyId must not be null");
 
         List<Employer> members = employerDbMapper.selectList(
@@ -120,7 +121,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     @Override
     @Transactional(readOnly = true)
-    public EmployerResponse getPublicProfile(UUID viewerUserId, UUID targetUserId) {
+    public EmployerResponse getPublicProfile(Long viewerUserId, Long targetUserId) {
         Objects.requireNonNull(targetUserId, "targetUserId must not be null");
         Employer employer = employerDbMapper.selectOne(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, targetUserId)
@@ -135,7 +136,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     @Override
     @Transactional(readOnly = true)
-    public String getFullNameByUserId(UUID userId) {
+    public String getFullNameByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Employer employer = employerDbMapper.selectOne(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, userId)
@@ -145,7 +146,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     @Override
     @Transactional(readOnly = true)
-    public UUID getMyCompanyId(UUID userId) {
+    public Long getMyCompanyId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Employer employer = employerDbMapper.selectOne(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, userId)
@@ -172,11 +173,11 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void autoCreateProfile(UUID userId, String fullName) {
+    public void autoCreateProfile(Long userId, String fullName) {
         autoCreateProfile(userId, fullName, null, null, null, null);
     }
 
-    private void autoCreateProfile(UUID userId, String fullName, String phone, String avatarUrl, String position, AutoCreateProfileRequest request) {
+    private void autoCreateProfile(Long userId, String fullName, String phone, String avatarUrl, String position, AutoCreateProfileRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         boolean exists = employerDbMapper.exists(
                 new LambdaQueryWrapper<Employer>().eq(Employer::getUserId, userId)
@@ -187,7 +188,6 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
         }
 
         Employer profile = new Employer();
-        profile.setId(UUID.randomUUID());
         profile.setUserId(userId);
         profile.setName(fullName != null && !fullName.isBlank() ? fullName.trim() : "Nhà tuyển dụng");
         profile.setGender(Gender.UNKNOWN);
@@ -209,12 +209,10 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
             }
 
             Company company = new Company();
-            company.setId(UUID.randomUUID());
+            String randomSuffix = UUID.randomUUID().toString().replace("-", "");
             company.setName(companyName);
-            company.setSlug("employer-" + company.getId().toString().replace("-", ""));
-            company.setTaxCode(clean(request.getCompanyTaxCode()) != null
-                    ? clean(request.getCompanyTaxCode())
-                    : "ITJ-" + company.getId().toString().replace("-", "").substring(0, 16).toUpperCase());
+            company.setSlug("employer-" + randomSuffix);
+            company.setTaxCode(clean(request.getCompanyTaxCode()));
             company.setIndustry(clean(request.getCompanyIndustry()));
             company.setDescription(clean(request.getCompanyDescription()));
             company.setLogoUrl(clean(request.getCompanyLogoUrl()));

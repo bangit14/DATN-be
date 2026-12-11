@@ -85,7 +85,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error("INVALID_UUID", "Invalid UUID format: " + ex.getValue()));
+                .body(ApiResponse.error("INVALID_UUID", "Invalid Long format: " + ex.getValue()));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

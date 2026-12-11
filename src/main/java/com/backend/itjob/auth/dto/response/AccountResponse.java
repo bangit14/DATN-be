@@ -7,7 +7,6 @@ import lombok.*;
 
 import java.time.Instant;
 import java.util.Set;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -15,7 +14,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class AccountResponse {
-    private UUID id;
+    private Long id;
     private String login;
     private String email;
     private String fullName;

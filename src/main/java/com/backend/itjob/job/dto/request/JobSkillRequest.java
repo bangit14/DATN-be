@@ -10,7 +10,7 @@ import lombok.*;
 @Builder
 public class JobSkillRequest {
     private String skillName;        // có thể FE gửi skillName hoặc skillId
-    private String skillId;          // UUID dạng String (do FE gửi)
+    private String skillId;          // Long dạng String (do FE gửi)
     private ImportanceLevel importanceLevel;
     private String note;
 }

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,11 +12,14 @@ import java.util.UUID;
 @Builder
 @TableName("cv_templates")
 public class CvTemplate {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("name")
     private String name;
+
+    @TableField("template_key")
+    private String templateKey;
 
     @TableField("thumbnail_url")
     private String thumbnailUrl;

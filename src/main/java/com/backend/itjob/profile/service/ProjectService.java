@@ -5,17 +5,13 @@ import com.backend.itjob.profile.dto.request.candidate.project.ProjectUpdateRequ
 import com.backend.itjob.profile.dto.response.candidate.project.ProjectResponse;
 
 import java.util.List;
-import java.util.UUID;
 
-import com.baomidou.mybatisplus.extension.service.IService;
-import com.backend.itjob.profile.entity.Project;
+public interface ProjectService {
+    ProjectResponse create(Long userId, ProjectCreateRequest request);
 
-public interface ProjectService extends IService<Project> {
-    ProjectResponse create(UUID userId, ProjectCreateRequest request);
+    ProjectResponse update(Long userId, Long projectId, ProjectUpdateRequest request);
 
-    ProjectResponse update(UUID userId, UUID projectId, ProjectUpdateRequest request);
+    void delete(Long userId, Long projectId);
 
-    void delete(UUID userId, UUID projectId);
-
-    List<ProjectResponse> getAllByCandidate(UUID userId);
+    List<ProjectResponse> getAllByCandidate(Long userId);
 }

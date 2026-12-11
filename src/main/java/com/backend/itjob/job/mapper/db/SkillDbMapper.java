@@ -9,7 +9,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.UUID;
 
 @Mapper
 public interface SkillDbMapper extends BaseMapper<Skill> {
@@ -17,15 +16,15 @@ public interface SkillDbMapper extends BaseMapper<Skill> {
     IPage<SkillResponse> searchSkillsPage(
             Page<?> page,
             @Param("keyword") String keyword,
-            @Param("categoryId") UUID categoryId
+            @Param("categoryId") Long categoryId
     );
 
     List<SkillResponse> searchSkillsWithCategory(
             @Param("keyword") String keyword,
-            @Param("categoryId") UUID categoryId
+            @Param("categoryId") Long categoryId
     );
 
-    SkillResponse getSkillDetailWithCategory(@Param("id") UUID id);
+    SkillResponse getSkillDetailWithCategory(@Param("id") Long id);
 
-    List<SkillResponse> getSkillsBatchWithCategory(@Param("ids") List<UUID> ids);
+    List<SkillResponse> getSkillsBatchWithCategory(@Param("ids") List<Long> ids);
 }

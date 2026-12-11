@@ -1,21 +1,19 @@
 package com.backend.itjob.profile.entity;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
-@TableName("candidate_certifications")
+/** Embedded JSONB item stored inside candidate_profiles.certifications. */
 @Data
 public class CandidateCertification {
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    private Long id;
 
-    private UUID candidateId;
+    private Long candidateId;
 
-    @TableField(exist = false)
+    @JsonIgnore
     private Candidate candidate;
 
     private String name;

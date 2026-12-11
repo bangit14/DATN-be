@@ -19,7 +19,6 @@ import org.springframework.stereotype.Component;
 import java.net.InetAddress;
 import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -107,9 +106,9 @@ public class MatchJobWorker {
     private void handle(MapRecord<String, Object, Object> record, int attempt) {
         boolean jd = record.getValue().containsKey(MatchJobProducer.JOB_POST);
         String what = jd ? "JD of job post" : "match for application";
-        UUID id;
+        Long id;
         try {
-            id = UUID.fromString(String.valueOf(record.getValue().get(jd ? MatchJobProducer.JOB_POST : MatchJobProducer.APPLICATION)));
+            id = Long.valueOf(String.valueOf(record.getValue().get(jd ? MatchJobProducer.JOB_POST : MatchJobProducer.APPLICATION)));
         } catch (IllegalArgumentException e) {
             log.error("Dropping malformed match job {}", record.getId());
             ack(record);
@@ -122,8 +121,7 @@ public class MatchJobWorker {
         } catch (Exception e) {
             if (attempt >= maxAttempts) {
                 log.error("AI {} {} failed after {} attempts: {}", what, id, attempt, e.getMessage());
-                if (jd) jdIndexer.markFailed(id, e.getMessage());
-                else matcher.markFailed(id, e.getMessage());
+                if (!jd) matcher.markFailed(id, e.getMessage());
                 ack(record);
             } else {
                 log.warn("AI {} {} failed (attempt {}), will retry: {}", what, id, attempt, e.getMessage());

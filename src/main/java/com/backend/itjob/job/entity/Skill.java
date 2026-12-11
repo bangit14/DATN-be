@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -14,17 +13,24 @@ import java.util.UUID;
 @TableName("skills")
 public class Skill {
 
-    @TableId(type = IdType.ASSIGN_UUID)
-    private UUID id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     @TableField("name")
     private String name;
 
+    @TableField("slug")
+    private String slug;
+
     @TableField("category_id")
-    private UUID categoryId;
+    private Long categoryId;
 
     @TableField("description")
     private String description;
+
+    @Builder.Default
+    @TableField("is_active")
+    private Boolean isActive = true;
 
     @TableField(value = "created_at", fill = FieldFill.INSERT)
     private Instant createdAt;

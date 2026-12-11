@@ -5,26 +5,25 @@ import com.backend.itjob.profile.dto.request.EmployerUpdateRequest;
 import com.backend.itjob.profile.dto.response.EmployerResponse;
 
 import java.util.List;
-import java.util.UUID;
 
 import com.backend.itjob.common.core.base.IBaseService;
 import com.backend.itjob.profile.entity.Employer;
 
 public interface EmployerService extends IBaseService<Employer> {
 
-    EmployerResponse getByUserId(UUID userId);
+    EmployerResponse getByUserId(Long userId);
 
-    EmployerResponse updateMyProfile(UUID userId, EmployerUpdateRequest request);
+    EmployerResponse updateMyProfile(Long userId, EmployerUpdateRequest request);
 
-    List<EmployerResponse> getAllByCompany(UUID callerUserId, UUID companyId);
+    List<EmployerResponse> getAllByCompany(Long callerUserId, Long companyId);
 
     // VIEWER/PUBLIC (mọi user đã đăng nhập)
-    EmployerResponse getPublicProfile(UUID viewerUserId, UUID targetUserId);
+    EmployerResponse getPublicProfile(Long viewerUserId, Long targetUserId);
 
-    String getFullNameByUserId(UUID userId);
+    String getFullNameByUserId(Long userId);
 
-    UUID getMyCompanyId(UUID userId);
+    Long getMyCompanyId(Long userId);
 
     void autoCreateProfile(com.backend.itjob.profile.dto.request.AutoCreateProfileRequest request);
-    void autoCreateProfile(UUID userId, String fullName);
+    void autoCreateProfile(Long userId, String fullName);
 }

@@ -12,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates/me/experiences")
@@ -26,7 +25,7 @@ public class ExperienceController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody ExperienceCreateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         ExperienceResponse response = experienceService.create(userId, request);
 
         return ResponseEntity
@@ -41,10 +40,10 @@ public class ExperienceController {
     @PutMapping("/{experienceId}")
     public ResponseEntity<ApiResponse<ExperienceResponse>> update(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("experienceId") UUID experienceId,
+            @PathVariable("experienceId") Long experienceId,
             @RequestBody ExperienceUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         ExperienceResponse response = experienceService.update(userId, experienceId, request);
 
         return ResponseEntity
@@ -60,7 +59,7 @@ public class ExperienceController {
     public ResponseEntity<ApiResponse<List<ExperienceResponse>>> getAll(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         List<ExperienceResponse> experiences = experienceService.getAllByCandidate(userId);
 
         return ResponseEntity
@@ -75,9 +74,9 @@ public class ExperienceController {
     @DeleteMapping("/{experienceId}")
     public ResponseEntity<ApiResponse<Void>> delete(
             @AuthenticationPrincipal String userIdHeader,
-            @PathVariable("experienceId") UUID experienceId)
+            @PathVariable("experienceId") Long experienceId)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         experienceService.delete(userId, experienceId);
 
         return ResponseEntity

@@ -10,7 +10,7 @@ public enum ErrorCode {
 
     // --- System Errors (Copy từ Job Service) ---
     VALIDATION_FAILED("SYS_400", "Request validation failed", HttpStatus.BAD_REQUEST),
-    INVALID_UUID("SYS_401", "Invalid UUID format", HttpStatus.BAD_REQUEST),
+    INVALID_UUID("SYS_401", "Invalid Long format", HttpStatus.BAD_REQUEST),
     INVALID_ENUM("SYS_402", "Invalid enum value", HttpStatus.BAD_REQUEST),
     SERVICE_UNAVAILABLE("SYS_403", "Upstream service unavailable", HttpStatus.BAD_GATEWAY),
     INTERNAL_ERROR("SYS_500", "Internal server error", HttpStatus.INTERNAL_SERVER_ERROR),

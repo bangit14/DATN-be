@@ -7,7 +7,6 @@ import lombok.*;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -15,7 +14,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class AdminUserDetail {
-    private UUID id;
+    private Long id;
     private String email;
     private Role role;
     private AccountType accountType;

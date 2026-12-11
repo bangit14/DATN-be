@@ -16,7 +16,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/profile/candidates")
@@ -31,7 +30,7 @@ public class CandidateController {
     public ResponseEntity<ApiResponse<CandidateResponse>> getMyProfile(
             @AuthenticationPrincipal String userIdHeader)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CandidateResponse response = candidateService.getByUserId(userId);
 
         return ResponseEntity
@@ -46,9 +45,9 @@ public class CandidateController {
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<CandidateResponse>> getPublicProfile(
             @AuthenticationPrincipal String viewerIdHeader,
-            @PathVariable("userId") UUID targetUserId
+            @PathVariable("userId") Long targetUserId
     ) {
-        UUID viewerUserId = UUID.fromString(viewerIdHeader);
+        Long viewerUserId = Long.valueOf(viewerIdHeader);
         CandidateResponse profile = candidateService.getPublicProfile(viewerUserId, targetUserId);
 
         return ResponseEntity.ok(
@@ -66,7 +65,7 @@ public class CandidateController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestBody CandidateUpdateRequest request)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         CandidateResponse response = candidateService.updateProfile(userId, request);
 
         return ResponseEntity
@@ -84,7 +83,7 @@ public class CandidateController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestParam("public") boolean isPublic)
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         VisibilityResponse response = candidateService.updateVisibility(userId, isPublic);
 
         return ResponseEntity
@@ -102,7 +101,7 @@ public class CandidateController {
             @AuthenticationPrincipal String userIdHeader,
             @RequestParam("file") MultipartFile file) throws IOException
     {
-        UUID userId = UUID.fromString(userIdHeader);
+        Long userId = Long.valueOf(userIdHeader);
         String avatarKey = s3FileStorageService.storeAvatarKey(file);
         CandidateResponse response = candidateService.updateAvatarUrl(userId, avatarKey);
 

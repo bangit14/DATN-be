@@ -21,7 +21,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
                 "com.backend.itjob.auth.mapper.db",
                 "com.backend.itjob.profile.mapper.db",
                 "com.backend.itjob.cv.mapper.db",
-                "com.backend.itjob.interview.mapper",
                 "com.backend.itjob.matching.mapper.db",
                 "com.backend.itjob.job.mapper.db",
                 "com.backend.itjob.application.mapper.db"

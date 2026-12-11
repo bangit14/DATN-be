@@ -10,7 +10,6 @@ import com.backend.itjob.profile.enums.ErrorCode;
 import com.backend.itjob.profile.exception.AppException;
 import com.backend.itjob.profile.mapper.ProjectMapper;
 import com.backend.itjob.profile.mapper.db.CandidateDbMapper;
-import com.backend.itjob.profile.mapper.db.ProjectDbMapper;
 import com.backend.itjob.profile.service.ProjectService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,68 +17,64 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 import java.util.stream.Collectors;
-
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProjectServiceImpl extends ServiceImpl<ProjectDbMapper, Project> implements ProjectService {
+public class ProjectServiceImpl implements ProjectService {
 
-    private final ProjectDbMapper projectDbMapper;
     private final ProjectMapper projectMapper;
     private final CandidateDbMapper candidateDbMapper;
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public ProjectResponse create(UUID userId, ProjectCreateRequest request) {
-        Candidate candidate = candidateDbMapper.selectOne(
-                new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
-        );
-        if (candidate == null) {
-            throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
-        }
+    public ProjectResponse create(Long userId, ProjectCreateRequest request) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<Project> projects = mutableProjects(candidate);
+
+        long nextId = projects.stream()
+                .map(Project::getId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
 
         Project project = projectMapper.toEntity(request);
-        if (project.getId() == null) {
-            project.setId(UUID.randomUUID());
-        }
-        if (project.getCreatedAt() == null) {
-            project.setCreatedAt(Instant.now());
-        }
-        if (project.getUpdatedAt() == null) {
-            project.setUpdatedAt(Instant.now());
-        }
+        project.setId(nextId);
         project.setCandidateId(candidate.getId());
+        Instant now = Instant.now();
+        project.setCreatedAt(now);
+        project.setUpdatedAt(now);
 
-        projectDbMapper.insert(project);
+        projects.add(project);
+        candidate.setProjects(projects);
+        candidate.setUpdatedAt(now);
+        candidateDbMapper.updateById(candidate);
+
         return projectMapper.toResponse(project);
     }
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public ProjectResponse update(UUID userId, UUID projectId, ProjectUpdateRequest request) {
-        Candidate candidate = candidateDbMapper.selectOne(
-                new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
-        );
-        if (candidate == null) {
-            throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
-        }
+    public ProjectResponse update(Long userId, Long projectId, ProjectUpdateRequest request) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<Project> projects = mutableProjects(candidate);
 
-        Project project = projectDbMapper.selectOne(
-                new LambdaQueryWrapper<Project>()
-                        .eq(Project::getId, projectId)
-                        .eq(Project::getCandidateId, candidate.getId())
-        );
-        if (project == null) {
-            throw new AppException(ErrorCode.PROJECT_NOT_FOUND);
-        }
+        Project project = projects.stream()
+                .filter(p -> Objects.equals(p.getId(), projectId))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.PROJECT_NOT_FOUND));
 
         projectMapper.updateEntity(project, request);
-        projectDbMapper.updateById(project);
+        Instant now = Instant.now();
+        project.setUpdatedAt(now);
+        candidate.setProjects(projects);
+        candidate.setUpdatedAt(now);
+        candidateDbMapper.updateById(candidate);
 
         return projectMapper.toResponse(project);
     }
@@ -87,42 +82,45 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectDbMapper, Project> im
     @Override
     @Transactional(readOnly = true)
     @PreAuthorize("isAuthenticated()")
-    public List<ProjectResponse> getAllByCandidate(UUID userId) {
+    public List<ProjectResponse> getAllByCandidate(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
-        if (candidate == null) {
+        if (candidate == null || candidate.getProjects() == null) {
             return List.of();
         }
-
-        List<Project> list = projectDbMapper.selectList(
-                new LambdaQueryWrapper<Project>().eq(Project::getCandidateId, candidate.getId())
-        );
-
-        return list.stream()
+        return candidate.getProjects().stream()
                 .map(projectMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Override
     @PreAuthorize("isAuthenticated()")
-    public void delete(UUID userId, UUID projectId) {
+    public void delete(Long userId, Long projectId) {
+        Candidate candidate = findCandidateOrThrow(userId);
+        List<Project> projects = mutableProjects(candidate);
+
+        boolean removed = projects.removeIf(p -> Objects.equals(p.getId(), projectId));
+        if (!removed) {
+            throw new AppException(ErrorCode.PROJECT_NOT_FOUND);
+        }
+
+        candidate.setProjects(projects);
+        candidate.setUpdatedAt(Instant.now());
+        candidateDbMapper.updateById(candidate);
+    }
+
+    private Candidate findCandidateOrThrow(Long userId) {
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
         );
         if (candidate == null) {
             throw new AppException(ErrorCode.CANDIDATE_NOT_FOUND);
         }
+        return candidate;
+    }
 
-        Project project = projectDbMapper.selectOne(
-                new LambdaQueryWrapper<Project>()
-                        .eq(Project::getId, projectId)
-                        .eq(Project::getCandidateId, candidate.getId())
-        );
-        if (project == null) {
-            throw new AppException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-
-        projectDbMapper.deleteById(projectId);
+    private List<Project> mutableProjects(Candidate candidate) {
+        return candidate.getProjects() != null ? new ArrayList<>(candidate.getProjects()) : new ArrayList<>();
     }
 }

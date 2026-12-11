@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping({"/api/job-posts", "/api/jobs", "/api/internship-post"})
@@ -46,7 +45,7 @@ public class JobPostController {
     public ResponseEntity<ApiResponse<JobPostResponse>> createPost(
             @AuthenticationPrincipal String employerId,
             @RequestBody JobPostRequest request) {
-        UUID employerUUID = UUID.fromString(employerId);
+        Long employerUUID = Long.valueOf(employerId);
         JobPostResponse response = jobPostService.createPost(employerUUID, request);
         log.info("Created job post by employerId={}, postId={}", employerUUID, response.getId());
 
@@ -74,9 +73,9 @@ public class JobPostController {
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<JobPostResponse>> updatePost(
             @AuthenticationPrincipal String employerId,
-            @RequestParam("postId") UUID postId,
+            @RequestParam("postId") Long postId,
             @RequestBody JobPostUpdateRequest request) {
-        UUID employerUUID = UUID.fromString(employerId);
+        Long employerUUID = Long.valueOf(employerId);
         JobPostResponse response = jobPostService.updatePost(employerUUID, postId, request);
         log.info("Updated job post postId={} by employerId={}", postId, employerUUID);
 
@@ -90,7 +89,7 @@ public class JobPostController {
     }
 
     @GetMapping("/rejected-hidden")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')") // every company's hidden/rejected posts: admin page only
+    @PreAuthorize("hasRole('ADMIN')") // every company's hidden/rejected posts: admin page only
     public ResponseEntity<ApiResponse<List<JobPostSummaryResponse>>> getRejectedAndHidden() {
         List<JobPostSummaryResponse> result = jobPostService.getRejectedAndHiddenPosts();
         return ResponseEntity
@@ -103,11 +102,11 @@ public class JobPostController {
     }
 
     @PatchMapping("/hide")
-    @PreAuthorize("hasAnyRole('EMPLOYER', 'SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('EMPLOYER', 'ADMIN')")
     public ResponseEntity<ApiResponse<Void>> hidePost(
             @AuthenticationPrincipal String employerId,
-            @RequestParam("postId") UUID postId) {
-        UUID employerUUID = UUID.fromString(employerId);
+            @RequestParam("postId") Long postId) {
+        Long employerUUID = Long.valueOf(employerId);
         jobPostService.hidePost(employerUUID, postId);
         log.info("Hidden job post postId={} by employerId={}", postId, employerUUID);
 
@@ -121,7 +120,7 @@ public class JobPostController {
     }
 
     @GetMapping("/admin/pending")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<List<JobPostSummaryResponse>>> getPendingPosts() {
         List<JobPostSummaryResponse> result = jobPostService.getPendingPosts();
         return ResponseEntity
@@ -134,9 +133,9 @@ public class JobPostController {
     }
 
     @GetMapping("/admin/detail")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<JobPostResponse>> getPostDetailForAdmin(
-            @RequestParam("postId") UUID postId) {
+            @RequestParam("postId") Long postId) {
 
         JobPostResponse response = jobPostService.getPostDetailForAdmin(postId);
 
@@ -150,11 +149,11 @@ public class JobPostController {
     }
 
     @PatchMapping("/approve")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<JobPostResponse>> approvePost(
             @AuthenticationPrincipal String adminId,
-            @RequestParam("postId") UUID postId) {
-        UUID adminUUID = UUID.fromString(adminId);
+            @RequestParam("postId") Long postId) {
+        Long adminUUID = Long.valueOf(adminId);
         JobPostResponse response = jobPostService.approvePost(postId, adminUUID);
         log.info("Admin {} approved post {}", adminUUID, postId);
 
@@ -168,10 +167,10 @@ public class JobPostController {
     }
 
     @PatchMapping("/reject")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> rejectPost(
             @AuthenticationPrincipal String adminId,
-            @RequestParam("postId") UUID postId) {
+            @RequestParam("postId") Long postId) {
         jobPostService.rejectPost(postId);
         log.info("Admin {} rejected post {}", adminId, postId);
 
@@ -186,7 +185,7 @@ public class JobPostController {
 
     @GetMapping("/detail")
     public ResponseEntity<ApiResponse<JobPostResponse>> getPostDetail(
-            @RequestParam("postId") UUID postId) {
+            @RequestParam("postId") Long postId) {
         JobPostResponse response = jobPostService.getPostDetail(postId);
 
         return ResponseEntity
@@ -202,9 +201,9 @@ public class JobPostController {
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<JobPostResponse>> getEmployerPostDetail(
             @AuthenticationPrincipal String employerId,
-            @RequestParam("postId") UUID postId
+            @RequestParam("postId") Long postId
     ) {
-        UUID empId = UUID.fromString(employerId);
+        Long empId = Long.valueOf(employerId);
         JobPostResponse response = jobPostService.getEmployerPostDetail(empId, postId);
 
         return ResponseEntity.ok(ApiResponse.success(
@@ -238,8 +237,8 @@ public class JobPostController {
             @RequestParam(value = "keyword", required = false, defaultValue = "") String keyword,
             @RequestParam(value = "workMode", required = false) String workMode,
             @RequestParam(value = "location", required = false) String location,
-            @RequestParam(value = "skillId", required = false) UUID skillId,
-            @RequestParam(value = "companyId", required = false) UUID companyId,
+            @RequestParam(value = "skillId", required = false) Long skillId,
+            @RequestParam(value = "companyId", required = false) Long companyId,
             @RequestParam(value = "level", required = false) String level,
             @PageableDefault(size = 10)
             @SortDefault.SortDefaults({
@@ -274,7 +273,7 @@ public class JobPostController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size
     ) {
-        UUID employerId = UUID.fromString(userIdStr);
+        Long employerId = Long.valueOf(userIdStr);
 
         Page<JobPostResponse> response = jobPostService.getMyPosts(employerId, page, size);
 
@@ -286,7 +285,7 @@ public class JobPostController {
     }
 
     @GetMapping("/admin/stats")
-    @PreAuthorize("hasAnyRole('SYSTEM_ADMIN', 'SUPER_ADMIN', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getAdminStats() {
         Map<String, Object> stats = jobPostService.getAdminStats();
         return ResponseEntity.ok(ApiResponse.success(

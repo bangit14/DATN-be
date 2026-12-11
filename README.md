@@ -7,7 +7,6 @@ Phiên bản kiến trúc **Modular Monolith** (Spring Boot 3.4.3, Java 21) gộ
 - `auth/`: Đăng ký, đăng nhập, Google OAuth, refresh token (HttpOnly cookie), đổi mật khẩu, quản trị user/employer/stats.
 - `profile/`: Hồ sơ ứng viên (education, experience, project, certification, skill, social link), hồ sơ nhà tuyển dụng, công ty, upload avatar & logo.
 - `cv/`: Upload CV (Apache Tika), tạo CV online, export PDF (OpenHTMLToPDF + NotoSans fonts), lưu S3, chuẩn hóa NLP (`cv_norm`).
-- `interview/`: Ngân hàng câu hỏi luyện phỏng vấn (`/api/interview-practice`).
 - `matching/`: Snapshot `cv_norm_snapshot` / `job_norm_snapshot` và gợi ý việc làm theo CV.
 - `job/`: Đăng tin tuyển dụng, upload file JD, duyệt/ẩn/từ chối/hết hạn bài đăng, ngành nghề (`industries`), danh mục & kỹ năng (`/api/skill/v1/**`).
 - `application/`: Ứng tuyển, theo dõi trạng thái, thống kê dashboard employer, và hàng đợi Redis Streams (`MatchJobProducer` / `MatchJobWorker`) chấm điểm CV–JD qua AI service.

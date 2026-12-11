@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import com.backend.itjob.application.dto.response.EmployerDashboardStatsDto;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/applying/v1")
@@ -27,10 +26,10 @@ public class ApplicationController {
     @PostMapping("/stats")
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<EmployerDashboardStatsDto>> getDashboardStats(
-            @RequestBody List<UUID> jobIds,
+            @RequestBody List<Long> jobIds,
             @AuthenticationPrincipal String employerIdStr
     ) {
-        EmployerDashboardStatsDto stats = applicationService.getStatsForEmployer(UUID.fromString(employerIdStr), jobIds);
+        EmployerDashboardStatsDto stats = applicationService.getStatsForEmployer(Long.valueOf(employerIdStr), jobIds);
 
         return ResponseEntity.ok(ApiResponse.success(
                 "STATS_FETCHED",
@@ -41,19 +40,19 @@ public class ApplicationController {
 
     // Used by candidate-service before deleting a CV; scoped to the caller's own applications.
     @GetMapping("/cv-in-use/{cvId}")
-    @PreAuthorize("hasAnyRole('STUDENT', 'CANDIDATE')")
+    @PreAuthorize("hasRole('CANDIDATE')")
     public boolean isCvInUse(@PathVariable("cvId") Long cvId, @AuthenticationPrincipal String studentIdStr) {
-        return applicationService.isCvInUse(UUID.fromString(studentIdStr), cvId);
+        return applicationService.isCvInUse(Long.valueOf(studentIdStr), cvId);
     }
 
     // 1. Sinh viên / Ứng viên nộp đơn
     @PostMapping("/apply")
-    @PreAuthorize("hasAnyRole('STUDENT', 'CANDIDATE')")
+    @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<ApiResponse<ApplicationResponse>> applyJob(
             @RequestBody ApplyRequest request,
             @AuthenticationPrincipal String studentIdStr) {
 
-        UUID studentId = UUID.fromString(studentIdStr);
+        Long studentId = Long.valueOf(studentIdStr);
         ApplicationResponse response = applicationService.applyJob(studentId, request);
 
         return ResponseEntity
@@ -67,11 +66,11 @@ public class ApplicationController {
 
     // 2. Sinh viên / Ứng viên xem lịch sử nộp đơn
     @GetMapping({"/candidate/my-applications", "/student/my-applications", "/my-applications"})
-    @PreAuthorize("hasAnyRole('STUDENT', 'CANDIDATE')")
+    @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<ApiResponse<List<ApplicationResponse>>> getMyApplications(
             @AuthenticationPrincipal String studentIdStr) {
 
-        UUID studentId = UUID.fromString(studentIdStr);
+        Long studentId = Long.valueOf(studentIdStr);
         List<ApplicationResponse> response = applicationService.getMyApplications(studentId);
 
         return ResponseEntity
@@ -87,10 +86,10 @@ public class ApplicationController {
     @GetMapping("/employer/applications/{id}")
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<ApplicationResponse>> getApplicationDetail(
-            @PathVariable("id") UUID id,
+            @PathVariable("id") Long id,
             @AuthenticationPrincipal String employerIdStr) {
 
-        UUID employerId = UUID.fromString(employerIdStr);
+        Long employerId = Long.valueOf(employerIdStr);
         ApplicationResponse response = applicationService.getApplicationDetailForEmployer(employerId, id);
 
         return ResponseEntity
@@ -105,7 +104,7 @@ public class ApplicationController {
     @GetMapping("/employer/posts/{postId}/applications")
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<Page<ApplicationResponse>>> getCandidatesByPost(
-            @PathVariable("postId") UUID postId,
+            @PathVariable("postId") Long postId,
 
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
@@ -113,7 +112,7 @@ public class ApplicationController {
 
             @AuthenticationPrincipal String employerIdStr) {
 
-        UUID employerId = UUID.fromString(employerIdStr);
+        Long employerId = Long.valueOf(employerIdStr);
 
         Page<ApplicationResponse> response = applicationService.getApplicationsByPostId(employerId, postId, page, size);
 
@@ -128,11 +127,11 @@ public class ApplicationController {
     @PatchMapping("/employer/applications/{id}/status")
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<Void>> updateStatus(
-            @PathVariable("id") UUID applicationId,
+            @PathVariable("id") Long applicationId,
             @RequestBody UpdateApplicationStatusRequest request,
             @AuthenticationPrincipal String employerIdStr) {
 
-        UUID employerId = UUID.fromString(employerIdStr);
+        Long employerId = Long.valueOf(employerIdStr);
 
         applicationService.updateApplicationStatus(
                 employerId,

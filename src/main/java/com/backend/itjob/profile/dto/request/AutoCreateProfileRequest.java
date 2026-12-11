@@ -2,7 +2,6 @@ package com.backend.itjob.profile.dto.request;
 
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -10,7 +9,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class AutoCreateProfileRequest {
-    private UUID userId;
+    private Long userId;
     private String fullName;
     private String email;
     private String avatarUrl;

@@ -32,37 +32,25 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
     private final CandidateDbMapper candidateDbMapper;
     private final EducationDbMapper educationDbMapper;
     private final ExperienceDbMapper experienceDbMapper;
-    private final ProjectDbMapper projectDbMapper;
-    private final SocialLinkDbMapper socialLinkDbMapper;
-    private final CandidateCertificationDbMapper candidateCertificationDbMapper;
     private final CandidateMapper candidateMapper;
     private final CandidateSkillService candidateSkillService;
     private final S3FileStorageService s3FileStorageService;
 
     private void populateRelations(Candidate candidate) {
         if (candidate == null || candidate.getId() == null) return;
-        UUID candidateId = candidate.getId();
+        Long candidateId = candidate.getId();
         candidate.setEducations(new HashSet<>(educationDbMapper.selectList(
                 new LambdaQueryWrapper<Education>().eq(Education::getCandidateId, candidateId)
         )));
         candidate.setExperiences(new HashSet<>(experienceDbMapper.selectList(
                 new LambdaQueryWrapper<Experience>().eq(Experience::getCandidateId, candidateId)
         )));
-        candidate.setProjects(new HashSet<>(projectDbMapper.selectList(
-                new LambdaQueryWrapper<Project>().eq(Project::getCandidateId, candidateId)
-        )));
-        candidate.setSocialLinks(new HashSet<>(socialLinkDbMapper.selectList(
-                new LambdaQueryWrapper<SocialLink>().eq(SocialLink::getCandidateId, candidateId)
-        )));
-        candidate.setCertifications(new HashSet<>(candidateCertificationDbMapper.selectList(
-                new LambdaQueryWrapper<CandidateCertification>().eq(CandidateCertification::getCandidateId, candidateId)
-        )));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("isAuthenticated()")
-    public CandidateResponse getByUserId(UUID userId) {
+    public CandidateResponse getByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate profile = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -92,7 +80,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('CANDIDATE')")
-    public CandidateResponse updateProfile(UUID userId, CandidateUpdateRequest request) {
+    public CandidateResponse updateProfile(Long userId, CandidateUpdateRequest request) {
         Objects.requireNonNull(userId, "userId must not be null");
         Objects.requireNonNull(request, "request must not be null");
         log.info("Updating candidate profile for userId={}", userId);
@@ -119,7 +107,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('CANDIDATE')")
-    public VisibilityResponse updateVisibility(UUID userId, boolean isPublic) {
+    public VisibilityResponse updateVisibility(Long userId, boolean isPublic) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -142,7 +130,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
 
     @Override
     @Transactional(readOnly = true)
-    public CandidateResponse getPublicProfile(UUID viewerUserId, UUID targetUserId) {
+    public CandidateResponse getPublicProfile(Long viewerUserId, Long targetUserId) {
         Objects.requireNonNull(targetUserId, "targetUserId must not be null");
         Candidate profile = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, targetUserId)
@@ -172,7 +160,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void autoCreateProfile(UUID userId, String fullName) {
+    public void autoCreateProfile(Long userId, String fullName) {
         Objects.requireNonNull(userId, "userId must not be null");
         boolean exists = candidateDbMapper.exists(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -183,9 +171,8 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
         }
 
         Candidate profile = new Candidate();
-        // MyBatis-Plus ASSIGN_UUID generates a String; this entity uses java.util.UUID.
-        // Set the UUID explicitly so PostgreSQL receives a proper UUID value.
-        profile.setId(UUID.randomUUID());
+        // MyBatis-Plus ASSIGN_UUID generates a String; this entity uses java.util.Long.
+        // Set the Long explicitly so PostgreSQL receives a proper Long value.
         profile.setUserId(userId);
         profile.setFullName(fullName != null ? fullName : "Ứng viên");
         profile.setHeadline("Ứng viên tìm việc");
@@ -201,7 +188,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
 
     @Override
     @Transactional(readOnly = true)
-    public List<CandidateResponse> getBasicInfoBatch(List<UUID> userIds) {
+    public List<CandidateResponse> getBasicInfoBatch(List<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) return Collections.emptyList();
 
         List<Candidate> candidates = candidateDbMapper.selectList(
@@ -215,7 +202,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
 
     @Override
     @Transactional(readOnly = true)
-    public String getFullNameByUserId(UUID userId) {
+    public String getFullNameByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -226,7 +213,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('CANDIDATE')")
-    public CandidateResponse updateAvatarUrl(UUID userId, String avatarUrl) {
+    public CandidateResponse updateAvatarUrl(Long userId, String avatarUrl) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)
@@ -247,7 +234,7 @@ public class CandidateServiceImpl extends BaseService<CandidateDbMapper, Candida
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("hasRole('CANDIDATE')")
-    public void updateCvUrl(UUID userId, String cvUrl) {
+    public void updateCvUrl(Long userId, String cvUrl) {
         Objects.requireNonNull(userId, "userId must not be null");
         Candidate candidate = candidateDbMapper.selectOne(
                 new LambdaQueryWrapper<Candidate>().eq(Candidate::getUserId, userId)

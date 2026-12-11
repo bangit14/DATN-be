@@ -10,9 +10,7 @@ public enum PostStatus {
     ACTIVE("ACTIVE"),
     REJECTED("REJECTED"),
     HIDDEN("HIDDEN"),
-    EXPIRED("EXPIRED"),
-    /** JD only the AI uses (pipeline upload, JD file not posted yet): never listed or counted in the portal. */
-    AI_ONLY("AI_ONLY");
+    EXPIRED("EXPIRED");
 
     @EnumValue
     @JsonValue

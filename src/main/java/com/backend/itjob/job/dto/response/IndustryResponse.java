@@ -2,7 +2,6 @@ package com.backend.itjob.job.dto.response;
 
 import lombok.*;
 
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -10,7 +9,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class IndustryResponse {
-    private UUID id;
+    private Long id;
     private String name;
     private String slug;
 }

@@ -7,9 +7,9 @@ import lombok.Getter;
 
 @Getter
 public enum Role {
-    CANDIDATE("CANDIDATE"),
+    ADMIN("ADMIN"),
     EMPLOYER("EMPLOYER"),
-    SUPER_ADMIN("SUPER_ADMIN");
+    CANDIDATE("CANDIDATE");
 
     @EnumValue
     @JsonValue
@@ -19,20 +19,14 @@ public enum Role {
         this.value = value;
     }
 
+    /** Blank or unknown -> CANDIDATE, the only role a user can sign up with. */
     @JsonCreator
     public static Role fromValue(String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return CANDIDATE;
-        }
-        String normalized = value.trim().toUpperCase();
-        if ("STUDENT".equals(normalized) || "CANDIDATE".equals(normalized)) {
-            return CANDIDATE;
-        }
-        if ("EMPLOYER".equals(normalized)) {
-            return EMPLOYER;
-        }
-        if ("SUPER_ADMIN".equals(normalized) || "ADMIN".equals(normalized)) {
-            return SUPER_ADMIN;
+        String normalized = value == null ? "" : value.trim().toUpperCase();
+        for (Role r : values()) {
+            if (r.value.equals(normalized)) {
+                return r;
+            }
         }
         return CANDIDATE;
     }
