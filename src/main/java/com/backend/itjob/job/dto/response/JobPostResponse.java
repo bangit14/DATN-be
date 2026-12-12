@@ -4,7 +4,9 @@ import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.enums.WorkMode;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 @Getter
@@ -23,6 +25,12 @@ public class JobPostResponse {
     private String jdText;
     private String duration;
     private String location;
+    private BigDecimal minSalary;
+    private BigDecimal maxSalary;
+    private boolean salaryNegotiable;
+    private String currency;
+    private int vacancies;
+    private LocalDate deadline;
     private WorkMode workMode;
     private PostStatus status;
 

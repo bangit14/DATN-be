@@ -1,5 +1,6 @@
 package com.backend.itjob.job.service;
 
+import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.dto.request.JobPostPageRequest;
 import com.backend.itjob.job.dto.request.JobPostRequest;
 import com.backend.itjob.job.dto.request.JobPostUpdateRequest;
@@ -34,7 +35,7 @@ public interface JobPostService extends IService<JobPost> {
 
     List<JobPostSummaryResponse> getPendingPosts();
 
-    Page<JobPostResponse> getMyPosts(Long employerUserId, int page, int size);
+    Page<JobPostResponse> getMyPosts(Long employerUserId, PostStatus status, String keyword, int page, int size);
 
     JobPostResponse getEmployerPostDetail(Long employerUserId, Long postId);
 

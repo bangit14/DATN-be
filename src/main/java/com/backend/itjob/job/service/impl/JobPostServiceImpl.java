@@ -35,6 +35,7 @@ import com.backend.itjob.job.entity.JobSkill;
 import com.backend.itjob.job.entity.Skill;
 import com.backend.itjob.job.enums.ErrorCode;
 import com.backend.itjob.job.enums.PostStatus;
+import org.apache.commons.lang3.StringUtils;
 import com.backend.itjob.job.enums.WorkMode;
 import com.backend.itjob.job.exception.AppException;
 import com.backend.itjob.job.mapper.db.JobPostDbMapper;
@@ -753,12 +754,15 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<JobPostResponse> getMyPosts(Long employerUserId, int page, int size) {
+    public org.springframework.data.domain.Page<JobPostResponse> getMyPosts(Long employerUserId, PostStatus status, String keyword,
+                                                                          int page, int size) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Page<JobPost> mpPage = new Page<>(page + 1, size);
 
         LambdaQueryWrapper<JobPost> wrapper = new LambdaQueryWrapper<JobPost>()
                 .eq(JobPost::getPostedBy, employerUserId)
+                .eq(status != null, JobPost::getStatus, status)
+                .apply(StringUtils.isNotBlank(keyword), "(title ILIKE {0} OR position ILIKE {0})", "%" + StringUtils.trimToEmpty(keyword) + "%")
                 .orderByDesc(JobPost::getCreatedAt);
 
         jobPostDbMapper.selectPage(mpPage, wrapper);

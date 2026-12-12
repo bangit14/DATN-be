@@ -1,5 +1,7 @@
 package com.backend.itjob.auth.dto.request;
 
+import com.backend.itjob.auth.enums.Role;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
@@ -19,4 +21,7 @@ public class LoginRequest {
     private String password;
 
     private boolean rememberMe;
+
+    /** The login page used: each role signs in on its own page. Missing = the candidate page. */
+    private Role role;
 }

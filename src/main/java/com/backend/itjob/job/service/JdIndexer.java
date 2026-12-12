@@ -9,11 +9,13 @@ import com.backend.itjob.job.dto.response.JdDraftResponse;
 import com.backend.itjob.job.dto.response.SkillResponse;
 import com.backend.itjob.job.entity.JobPost;
 import com.backend.itjob.job.entity.JobSkill;
+import com.backend.itjob.job.entity.Skill;
 import com.backend.itjob.job.enums.ErrorCode;
 import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.exception.AppException;
 import com.backend.itjob.job.mapper.db.JobPostDbMapper;
 import com.backend.itjob.job.mapper.db.JobSkillDbMapper;
+import com.backend.itjob.job.mapper.db.SkillDbMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -43,10 +45,11 @@ public class JdIndexer {
     private final JobPostDbMapper jobPostMapper;
     private final JobSkillDbMapper jobSkillMapper;
     private final SkillService skillService;
+    private final SkillDbMapper skillMapper;
     private final ApplicationDbMapper applicationMapper;
     private final MatchJobProducer producer;
 
-    /** Uploaded JD file (pdf/docx/txt): its text, for the employer to review; it comes back as jdText on create. */
+    /** Uploaded JD file (pdf/docx/txt): its text and the form fields read from it (JdParser), for the employer to review. */
     public JdDraftResponse draft(MultipartFile file) {
         String text;
         try (InputStream in = file.getInputStream()) {
@@ -58,8 +61,9 @@ public class JdIndexer {
         if (text.isEmpty()) {
             throw new AppException(ErrorCode.INVALID_JD_FILE); // scanned PDF (image only): the AI would reject it too
         }
-        String title = text.lines().map(String::strip).filter(StringUtils::isNotEmpty).findFirst().orElse("");
-        return new JdDraftResponse(text, StringUtils.abbreviate(title, 200), null, null, List.of());
+        List<JdParser.CatalogSkill> catalog = skillMapper.selectList(new LambdaQueryWrapper<Skill>().eq(Skill::getIsActive, true))
+                .stream().map(s -> new JdParser.CatalogSkill(s.getId(), s.getName())).toList();
+        return JdParser.parse(text, catalog);
     }
 
     /** Job-page sections that state the job and what it asks for; salary, benefits and location say nothing about fit. */

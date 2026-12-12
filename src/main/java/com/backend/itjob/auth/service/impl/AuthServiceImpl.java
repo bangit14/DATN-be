@@ -31,7 +31,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -116,19 +115,21 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
     @Transactional(rollbackFor = Exception.class)
     public AuthResponse login(LoginRequest request) {
         Objects.requireNonNull(request, "Login request must not be null");
+        // Each role signs in on its own page: the account is looked up by email and that page's role, so an
+        // account of another role gets the same answer as a wrong email or password, and no token.
+        Role portal = request.getRole() != null ? request.getRole() : Role.CANDIDATE;
+        UserAccount user = userAccountMapper.selectOne(
+                new LambdaQueryWrapper<UserAccount>()
+                        .eq(UserAccount::getEmail, request.getEmail().trim().toLowerCase())
+                        .eq(UserAccount::getRole, portal)
+        );
+        if (user == null) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
             );
-
-            UserAccount user = userAccountMapper.selectOne(
-                    new LambdaQueryWrapper<UserAccount>()
-                            .eq(UserAccount::getEmail, request.getEmail().trim().toLowerCase())
-            );
-
-            if (user == null) {
-                throw new AppException(ErrorCode.USER_NOT_FOUND);
-            }
 
             if (user.getStatus() != AccountStatus.ACTIVE) {
                 throw new AppException(ErrorCode.ACCOUNT_INACTIVE);
@@ -166,6 +167,10 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
                 new LambdaQueryWrapper<UserAccount>().eq(UserAccount::getEmail, googleUser.email())
         );
         boolean isNewUser = (existingUser == null);
+        // Google sign-in is on the candidate pages only, so an employer or admin with the same email is refused.
+        if (!isNewUser && existingUser.getRole() != Role.CANDIDATE) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
 
         UserAccount user = isNewUser
                 ? registerNewGoogleUser(googleUser, request.getRole())

@@ -1,5 +1,6 @@
 package com.backend.itjob.job.controller;
 
+import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.dto.request.JobPostRequest;
 import com.backend.itjob.job.dto.request.JobPostPageRequest;
 import com.backend.itjob.job.dto.response.ListDataRes;
@@ -271,11 +272,13 @@ public class JobPostController {
     public ResponseEntity<ApiResponse<Page<JobPostResponse>>> getMyPosts(
             @AuthenticationPrincipal String userIdStr,
             @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "status", required = false) PostStatus status,
+            @RequestParam(name = "keyword", required = false) String keyword
     ) {
         Long employerId = Long.valueOf(userIdStr);
 
-        Page<JobPostResponse> response = jobPostService.getMyPosts(employerId, page, size);
+        Page<JobPostResponse> response = jobPostService.getMyPosts(employerId, status, keyword, page, size);
 
         return ResponseEntity.ok(ApiResponse.success(
                 SuccessCode.INTERNSHIP_POST_FETCHED.getCode(),
