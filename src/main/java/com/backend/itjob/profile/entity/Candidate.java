@@ -1,7 +1,9 @@
 package com.backend.itjob.profile.entity;
 
+
 import com.baomidou.mybatisplus.annotation.*;
 import com.backend.itjob.common.config.PostgresJsonbTypeHandler;
+import com.backend.itjob.profile.mapper.ProjectListTypeHandler;
 import com.backend.itjob.profile.enums.Gender;
 import lombok.*;
 
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @TableName(value = "candidate_profiles", autoResultMap = true)
@@ -79,8 +82,12 @@ public class Candidate {
     @TableField(exist = false)
     private Set<CandidateSkill> skills = new HashSet<>();
 
-    @TableField(value = "projects", typeHandler = PostgresJsonbTypeHandler.class)
+    @TableField(value = "projects", typeHandler = ProjectListTypeHandler.class)
     private List<Project> projects = new ArrayList<>();
+
+    /** Foreign languages as [{name, level}]. */
+    @TableField(value = "languages", typeHandler = PostgresJsonbTypeHandler.class)
+    private List<Map<String, String>> languages = new ArrayList<>();
 
     @TableField(value = "certifications", typeHandler = PostgresJsonbTypeHandler.class)
     private List<CandidateCertification> certifications = new ArrayList<>();

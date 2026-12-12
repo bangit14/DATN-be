@@ -15,4 +15,5 @@ public interface SkillCategoryService extends IService<SkillCategory> {
     SkillCategoryResponse getCategory(Long id);
     ListDataRes<SkillCategoryResponse> getAllCategories();
     ListDataRes<SkillCategoryResponse> getCategoriesPage(int page, int size, String keyword);
+    ListDataRes<SkillCategoryResponse> getCategoriesPage(int page, int size, String keyword, String sortBy, String sortDir);
 }

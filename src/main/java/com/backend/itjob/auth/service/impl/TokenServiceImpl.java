@@ -35,10 +35,10 @@ public class TokenServiceImpl implements TokenService {
     private final UserAccountMapper userAccountMapper;
     private final StringRedisTemplate redisTemplate;
 
-    @Value("${app.jwt.refresh-expiration-days:7}")
+    @Value("${app.jwt.refresh-expiration-days}")
     private long refreshExpirationDays = 7;
 
-    @Value("${app.jwt.expiration-minutes:60}")
+    @Value("${app.jwt.expiration-minutes}")
     private long accessExpirationMinutes = 60;
 
     @Override

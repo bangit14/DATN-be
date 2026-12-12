@@ -29,7 +29,7 @@ public class AuthController {
     static final String REFRESH_COOKIE = "refresh_token";
     private static final long REFRESH_COOKIE_SECONDS = 7L * 24 * 3600;
 
-    @Value("${app.cookie.secure:false}")
+    @Value("${app.cookie.secure}")
     private boolean cookieSecure;
 
     private ResponseCookie refreshCookie(String value, long maxAgeSeconds) {

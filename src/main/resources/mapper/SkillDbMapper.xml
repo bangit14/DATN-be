@@ -16,7 +16,18 @@
                 AND s.category_id = #{categoryId}
             </if>
         </where>
-        ORDER BY s.name ASC
+        <choose>
+            <when test="sortBy == 'id' and sortDir == 'desc'">ORDER BY s.id DESC</when>
+            <when test="sortBy == 'id'">ORDER BY s.id ASC</when>
+            <when test="sortBy == 'categoryName' and sortDir == 'desc'">ORDER BY c.name DESC, s.id DESC</when>
+            <when test="sortBy == 'categoryName'">ORDER BY c.name ASC, s.id ASC</when>
+            <when test="sortBy == 'description' and sortDir == 'desc'">ORDER BY s.description DESC, s.id DESC</when>
+            <when test="sortBy == 'description'">ORDER BY s.description ASC, s.id ASC</when>
+            <when test="sortBy == 'createdAt' and sortDir == 'desc'">ORDER BY s.created_at DESC, s.id DESC</when>
+            <when test="sortBy == 'createdAt'">ORDER BY s.created_at ASC, s.id ASC</when>
+            <when test="sortDir == 'desc'">ORDER BY s.name DESC, s.id DESC</when>
+            <otherwise>ORDER BY s.name ASC, s.id ASC</otherwise>
+        </choose>
     </select>
 
     <select id="searchSkillsWithCategory" resultType="com.backend.itjob.job.dto.response.SkillResponse">

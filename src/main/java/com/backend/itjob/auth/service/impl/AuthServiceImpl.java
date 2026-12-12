@@ -57,13 +57,13 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
     private final CandidateService candidateService;
     private final EmployerService employerService;
 
-    @Value("${app.oauth.google.enabled:false}")
+    @Value("${app.oauth.google.enabled}")
     private boolean googleOauthEnabled;
 
-    @Value("${app.oauth.google.client-id:}")
+    @Value("${app.oauth.google.client-id}")
     private String googleClientId;
 
-    @Value("${app.oauth.google.token-info-url:https://oauth2.googleapis.com/tokeninfo}")
+    @Value("${app.oauth.google.token-info-url}")
     private String googleTokenInfoUrl;
 
     @Override

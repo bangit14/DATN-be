@@ -11,6 +11,7 @@ import com.backend.itjob.auth.dto.admin.UpdateUserRoleRequest;
 import com.backend.itjob.auth.dto.admin.UpdateUserStatusRequest;
 import com.backend.itjob.auth.dto.admin.CreateEmployerRequest;
 import com.backend.itjob.auth.entity.UserAccount;
+import com.backend.itjob.auth.enums.AccountType;
 import com.backend.itjob.auth.enums.ErrorCode;
 import com.backend.itjob.auth.enums.Role;
 import com.backend.itjob.auth.enums.AccountStatus;
@@ -31,8 +32,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Map;
-import java.util.Objects;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -49,11 +53,19 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
     @Override
     @Transactional(readOnly = true)
     public PageResponse<AdminUserSummary> listUsers(String q, String role, String status, int page, int size) {
-        Page<UserAccount> pageParam = new Page<>(page + 1, size);
+        return listUsers(q, role, status, page, size, "createdAt", "desc");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AdminUserSummary> listUsers(String q, String role, String status, int page, int size, String sortBy, String sortDir) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        Page<UserAccount> pageParam = new Page<>(safePage + 1, safeSize);
 
         LambdaQueryWrapper<UserAccount> queryWrapper = new LambdaQueryWrapper<>();
         if (q != null && !q.isBlank()) {
-            queryWrapper.like(UserAccount::getEmail, q.trim().toLowerCase());
+            queryWrapper.apply("LOWER(email) LIKE LOWER({0})", "%" + q.trim() + "%");
         }
         if (role != null && !role.isBlank()) {
             try {
@@ -66,13 +78,23 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
             } catch (IllegalArgumentException ignored) {}
         }
 
-        queryWrapper.orderByDesc(UserAccount::getCreatedAt);
+        boolean asc = "asc".equalsIgnoreCase(sortDir);
+        String key = sortBy == null ? "createdAt" : sortBy.trim();
+        switch (key) {
+            case "id" -> queryWrapper.orderBy(true, asc, UserAccount::getId);
+            case "email" -> queryWrapper.orderBy(true, asc, UserAccount::getEmail).orderByDesc(UserAccount::getId);
+            case "accountType" -> queryWrapper.orderBy(true, asc, UserAccount::getAccountType).orderByDesc(UserAccount::getId);
+            case "role" -> queryWrapper.orderBy(true, asc, UserAccount::getRole).orderByDesc(UserAccount::getId);
+            case "status" -> queryWrapper.orderBy(true, asc, UserAccount::getStatus).orderByDesc(UserAccount::getId);
+            case "updatedAt" -> queryWrapper.orderBy(true, asc, UserAccount::getUpdatedAt).orderByDesc(UserAccount::getId);
+            default -> queryWrapper.orderBy(true, asc, UserAccount::getCreatedAt).orderByDesc(UserAccount::getId);
+        }
 
         Page<UserAccount> p = userAccountMapper.selectPage(pageParam, queryWrapper);
 
         return PageResponse.<AdminUserSummary>builder()
                 .items(p.getRecords().stream().map(this::toSummary).toList())
-                .page(page)
+                .page(safePage)
                 .size((int) p.getSize())
                 .totalItems(p.getTotal())
                 .totalPages((int) p.getPages())
@@ -234,6 +256,51 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         long bannedUsers = userAccountMapper.selectCount(
                 new LambdaQueryWrapper<UserAccount>().eq(UserAccount::getStatus, AccountStatus.BANNED)
         );
+        long googleUsers = userAccountMapper.selectCount(
+                new LambdaQueryWrapper<UserAccount>().eq(UserAccount::getAccountType, AccountType.GOOGLE)
+        );
+        long defaultUsers = userAccountMapper.selectCount(
+                new LambdaQueryWrapper<UserAccount>().eq(UserAccount::getAccountType, AccountType.DEFAULT)
+        );
+
+        ZoneId zone = ZoneId.systemDefault();
+        YearMonth currentMonth = YearMonth.now(zone);
+        YearMonth startMonth = currentMonth.minusMonths(5);
+        Instant startInstant = startMonth.atDay(1).atStartOfDay(zone).toInstant();
+
+        List<UserAccount> recentUsers = userAccountMapper.selectList(
+                new LambdaQueryWrapper<UserAccount>()
+                        .select(UserAccount::getCreatedAt, UserAccount::getRole)
+                        .ge(UserAccount::getCreatedAt, startInstant)
+        );
+
+        Map<YearMonth, long[]> countsByMonth = new LinkedHashMap<>();
+        for (int i = 0; i < 6; i++) {
+            countsByMonth.put(startMonth.plusMonths(i), new long[]{0L, 0L, 0L});
+        }
+        if (recentUsers != null) {
+            for (UserAccount u : recentUsers) {
+                if (u.getCreatedAt() == null) continue;
+                YearMonth ym = YearMonth.from(u.getCreatedAt().atZone(zone));
+                long[] arr = countsByMonth.get(ym);
+                if (arr != null) {
+                    arr[0]++;
+                    if (u.getRole() == Role.CANDIDATE) arr[1]++;
+                    else if (u.getRole() == Role.EMPLOYER) arr[2]++;
+                }
+            }
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM/yyyy");
+        List<Map<String, Object>> monthlyRegistrations = new ArrayList<>();
+        for (Map.Entry<YearMonth, long[]> entry : countsByMonth.entrySet()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("month", entry.getKey().format(fmt));
+            row.put("total", entry.getValue()[0]);
+            row.put("candidates", entry.getValue()[1]);
+            row.put("employers", entry.getValue()[2]);
+            monthlyRegistrations.add(row);
+        }
 
         return AdminDashboardStats.builder()
                 .totalUsers(totalUsers)
@@ -241,6 +308,9 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
                 .totalEmployers(totalEmployers)
                 .activeUsers(activeUsers)
                 .bannedUsers(bannedUsers)
+                .googleUsers(googleUsers)
+                .defaultUsers(defaultUsers)
+                .monthlyRegistrations(monthlyRegistrations)
                 .build();
     }
 

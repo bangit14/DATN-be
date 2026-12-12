@@ -4,6 +4,7 @@ import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.enums.WorkMode;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Getter
@@ -19,6 +20,10 @@ public class JobPostSummaryResponse {
     private String description;
     private WorkMode workMode;
     private PostStatus status;
+    private BigDecimal minSalary;
+    private BigDecimal maxSalary;
+    private boolean salaryNegotiable;
+    private String currency;
     private Instant expiredAt;
     private Instant createdAt;
     private String companyName;

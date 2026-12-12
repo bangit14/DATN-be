@@ -184,8 +184,16 @@ public class SkillServiceImpl extends ServiceImpl<SkillDbMapper, Skill> implemen
     @Override
     @Transactional(readOnly = true)
     public ListDataRes<SkillResponse> searchSkills(String keyword, int page, int size, Long categoryId) {
+        return searchSkills(keyword, page, size, categoryId, "name", "asc");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ListDataRes<SkillResponse> searchSkills(String keyword, int page, int size, Long categoryId, String sortBy, String sortDir) {
         Page<SkillResponse> mpPage = new Page<>(Math.max(1, page), Math.max(1, size));
-        IPage<SkillResponse> result = skillDbMapper.searchSkillsPage(mpPage, keyword, categoryId);
+        String safeSortBy = sortBy != null ? sortBy.trim() : "name";
+        String safeSortDir = "desc".equalsIgnoreCase(sortDir) ? "desc" : "asc";
+        IPage<SkillResponse> result = skillDbMapper.searchSkillsPage(mpPage, keyword, categoryId, safeSortBy, safeSortDir);
         List<SkillResponse> list = result.getRecords();
         if (list != null) {
             list.forEach(r -> {

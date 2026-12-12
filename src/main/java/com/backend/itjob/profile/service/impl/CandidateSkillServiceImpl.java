@@ -35,6 +35,22 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
     private final CandidateDbMapper candidateDbMapper;
     private final SkillDbMapper skillDbMapper;
 
+    private String resolveLevel(String level, Integer yearsOfExperience) {
+        if (level != null && !level.isBlank()) {
+            return level.trim().toUpperCase();
+        }
+        if (yearsOfExperience == null || yearsOfExperience <= 1) {
+            return "BEGINNER";
+        }
+        if (yearsOfExperience <= 3) {
+            return "INTERMEDIATE";
+        }
+        if (yearsOfExperience <= 5) {
+            return "ADVANCED";
+        }
+        return "EXPERT";
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     @PreAuthorize("isAuthenticated()")
@@ -68,7 +84,8 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
         CandidateSkill candidateSkill = new CandidateSkill();
         candidateSkill.setCandidateId(candidate.getId());
         candidateSkill.setSkillId(skill.getId());
-        candidateSkill.setLevel(request.getLevel());
+        candidateSkill.setLevel(resolveLevel(request.getLevel(), request.getYearsOfExperience()));
+        candidateSkill.setYearsOfExperience(request.getYearsOfExperience());
         candidateSkill.setCreatedAt(Instant.now());
         candidateSkill.setUpdatedAt(Instant.now());
 
@@ -104,9 +121,15 @@ public class CandidateSkillServiceImpl extends ServiceImpl<CandidateSkillDbMappe
             throw new AppException(ErrorCode.CANDIDATE_SKILL_NOT_FOUND);
         }
 
-        if (request.getLevel() != null) {
-            candidateSkill.setLevel(request.getLevel());
+        if (request.getYearsOfExperience() != null) {
+            candidateSkill.setYearsOfExperience(request.getYearsOfExperience());
         }
+        if (request.getLevel() != null && !request.getLevel().isBlank()) {
+            candidateSkill.setLevel(request.getLevel().trim().toUpperCase());
+        } else if (request.getYearsOfExperience() != null) {
+            candidateSkill.setLevel(resolveLevel(null, request.getYearsOfExperience()));
+        }
+        candidateSkill.setUpdatedAt(Instant.now());
 
         candidateSkillDbMapper.updateById(candidateSkill);
         candidateSkill.setSkill(skillDbMapper.selectById(candidateSkill.getSkillId()));

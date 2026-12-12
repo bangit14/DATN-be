@@ -2,6 +2,7 @@ package com.backend.itjob.job.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.backend.itjob.application.mapper.db.ApplicationDbMapper;
 import com.backend.itjob.common.core.enums.FilterOpEnum;
 import com.backend.itjob.common.core.enums.SortDirectionEnum;
 import com.backend.itjob.common.core.utils.PropertyColumnUtil;
@@ -39,7 +40,9 @@ import com.backend.itjob.job.exception.AppException;
 import com.backend.itjob.job.mapper.db.JobPostDbMapper;
 import com.backend.itjob.job.mapper.db.JobPostNormDbMapper;
 import com.backend.itjob.job.mapper.db.JobSkillDbMapper;
+import com.backend.itjob.job.mapper.db.SkillDbMapper;
 import com.backend.itjob.job.service.JobPostService;
+import com.backend.itjob.profile.mapper.db.CompanyDbMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +59,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -68,6 +74,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private final JobPostDbMapper jobPostDbMapper;
     private final JobPostNormDbMapper jobPostNormDbMapper;
     private final JobSkillDbMapper jobSkillDbMapper;
+    private final SkillDbMapper skillDbMapper;
+    private final ApplicationDbMapper applicationDbMapper;
+    private final CompanyDbMapper companyDbMapper;
     private final EmployerService employerService;
     private final CompanyService companyService;
     private final SkillService skillService;
@@ -778,6 +787,60 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         long rejectedJobs = jobPostDbMapper.selectCount(
                 new LambdaQueryWrapper<JobPost>().eq(JobPost::getStatus, PostStatus.REJECTED)
         );
+        long onsiteJobs = jobPostDbMapper.selectCount(
+                new LambdaQueryWrapper<JobPost>().eq(JobPost::getWorkMode, WorkMode.ONSITE)
+        );
+        long hybridJobs = jobPostDbMapper.selectCount(
+                new LambdaQueryWrapper<JobPost>().eq(JobPost::getWorkMode, WorkMode.HYBRID)
+        );
+        long remoteJobs = jobPostDbMapper.selectCount(
+                new LambdaQueryWrapper<JobPost>().eq(JobPost::getWorkMode, WorkMode.REMOTE)
+        );
+
+        long totalApplications = applicationDbMapper.selectCount(null);
+        long totalCompanies = companyDbMapper.selectCount(null);
+        long totalSkills = skillDbMapper.selectCount(
+                new LambdaQueryWrapper<Skill>().eq(Skill::getIsActive, true)
+        );
+
+        ZoneId zone = ZoneId.systemDefault();
+        YearMonth currentMonth = YearMonth.now(zone);
+        YearMonth startMonth = currentMonth.minusMonths(5);
+        Instant startInstant = startMonth.atDay(1).atStartOfDay(zone).toInstant();
+
+        List<JobPost> recentPosts = jobPostDbMapper.selectList(
+                new LambdaQueryWrapper<JobPost>()
+                        .select(JobPost::getCreatedAt)
+                        .ge(JobPost::getCreatedAt, startInstant)
+        );
+
+        Map<YearMonth, Long> jobsByMonth = new LinkedHashMap<>();
+        for (int i = 0; i < 6; i++) {
+            jobsByMonth.put(startMonth.plusMonths(i), 0L);
+        }
+        if (recentPosts != null) {
+            for (JobPost post : recentPosts) {
+                if (post.getCreatedAt() == null) continue;
+                YearMonth ym = YearMonth.from(post.getCreatedAt().atZone(zone));
+                if (jobsByMonth.containsKey(ym)) {
+                    jobsByMonth.put(ym, jobsByMonth.get(ym) + 1L);
+                }
+            }
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM/yyyy");
+        List<Map<String, Object>> monthlyJobs = new ArrayList<>();
+        for (Map.Entry<YearMonth, Long> entry : jobsByMonth.entrySet()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("month", entry.getKey().format(fmt));
+            item.put("count", entry.getValue());
+            monthlyJobs.add(item);
+        }
+
+        Map<String, Object> workModeCounts = new LinkedHashMap<>();
+        workModeCounts.put("ONSITE", onsiteJobs);
+        workModeCounts.put("HYBRID", hybridJobs);
+        workModeCounts.put("REMOTE", remoteJobs);
 
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalJobs", totalJobs);
@@ -785,6 +848,11 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         stats.put("activeJobs", activeJobs);
         stats.put("hiddenJobs", hiddenJobs);
         stats.put("rejectedJobs", rejectedJobs);
+        stats.put("totalApplications", totalApplications);
+        stats.put("totalCompanies", totalCompanies);
+        stats.put("totalSkills", totalSkills);
+        stats.put("workModeCounts", workModeCounts);
+        stats.put("monthlyJobs", monthlyJobs);
         return stats;
     }
 }

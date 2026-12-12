@@ -21,7 +21,7 @@ public class JwtService {
 
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
-            @Value("${app.jwt.expiration-minutes:15}") long jwtExpirationMinutes) {
+            @Value("${app.jwt.expiration-minutes}") long jwtExpirationMinutes) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
         this.jwtExpirationMinutes = jwtExpirationMinutes;
     }

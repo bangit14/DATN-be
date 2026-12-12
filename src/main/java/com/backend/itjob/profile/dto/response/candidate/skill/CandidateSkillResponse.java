@@ -14,4 +14,5 @@ public class CandidateSkillResponse {
     private String skillName;
     private String categoryName;
     private String level;
+    private Integer yearsOfExperience;
 }

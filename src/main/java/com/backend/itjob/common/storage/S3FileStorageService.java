@@ -34,16 +34,16 @@ public class S3FileStorageService {
     private static final Set<String> AVATAR_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
     private static final Set<String> CV_EXTENSIONS = Set.of("pdf", "doc", "docx");
 
-    @Value("${aws.s3.bucket-name:it-job}")
+    @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
-    @Value("${aws.access-key-id:}")
+    @Value("${aws.access-key-id}")
     private String accessKeyId;
 
-    @Value("${aws.secret-access-key:}")
+    @Value("${aws.secret-access-key}")
     private String secretAccessKey;
 
-    @Value("${aws.region:ap-southeast-1}")
+    @Value("${aws.region}")
     private String region;
 
     private S3Client s3Client;

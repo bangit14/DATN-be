@@ -37,12 +37,12 @@ public class MatchJobWorker {
     private final ApplicationMatcher matcher;
     private final JdIndexer jdIndexer;
 
-    @Value("${matching.worker.concurrency:1}")
+    @Value("${matching.worker.concurrency}")
     private int concurrency;
-    @Value("${matching.worker.max-attempts:3}")
+    @Value("${matching.worker.max-attempts}")
     private int maxAttempts;
     // Must exceed the AI read timeout, or a slow job is claimed by a second consumer while still running.
-    @Value("${matching.worker.reclaim-idle-seconds:120}")
+    @Value("${matching.worker.reclaim-idle-seconds}")
     private long reclaimIdleSeconds;
 
     private volatile boolean running = true;

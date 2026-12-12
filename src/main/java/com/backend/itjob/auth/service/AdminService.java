@@ -12,6 +12,7 @@ import com.backend.itjob.auth.entity.UserAccount;
 
 public interface AdminService extends IService<UserAccount> {
     PageResponse<AdminUserSummary> listUsers(String q, String role, String status, int page, int size);
+    PageResponse<AdminUserSummary> listUsers(String q, String role, String status, int page, int size, String sortBy, String sortDir);
     AdminUserDetail getUserDetail(Long userId);
     AdminUserDetail updateUserStatus(Long userId, UpdateUserStatusRequest req);
     AdminUserDetail updateUserRole(Long userId, UpdateUserRoleRequest req);

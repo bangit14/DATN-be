@@ -155,12 +155,25 @@ public class SkillCategoryServiceImpl extends ServiceImpl<SkillCategoryDbMapper,
     @Override
     @Transactional(readOnly = true)
     public ListDataRes<SkillCategoryResponse> getCategoriesPage(int page, int size, String keyword) {
+        return getCategoriesPage(page, size, keyword, "name", "asc");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ListDataRes<SkillCategoryResponse> getCategoriesPage(int page, int size, String keyword, String sortBy, String sortDir) {
         Page<SkillCategory> mpPage = new Page<>(Math.max(1, page), Math.max(1, size));
         LambdaQueryWrapper<SkillCategory> wrapper = new LambdaQueryWrapper<>();
         if (keyword != null && !keyword.isBlank()) {
             wrapper.apply("LOWER(name) LIKE LOWER({0})", "%" + keyword.trim() + "%");
         }
-        wrapper.orderByAsc(SkillCategory::getName);
+        boolean asc = !"desc".equalsIgnoreCase(sortDir);
+        String key = sortBy == null ? "name" : sortBy.trim();
+        switch (key) {
+            case "id" -> wrapper.orderBy(true, asc, SkillCategory::getId);
+            case "description" -> wrapper.orderBy(true, asc, SkillCategory::getDescription).orderByAsc(SkillCategory::getId);
+            case "createdAt" -> wrapper.orderBy(true, asc, SkillCategory::getCreatedAt).orderByAsc(SkillCategory::getId);
+            default -> wrapper.orderBy(true, asc, SkillCategory::getName).orderByAsc(SkillCategory::getId);
+        }
 
         Page<SkillCategory> result = skillCategoryDbMapper.selectPage(mpPage, wrapper);
         List<SkillCategoryResponse> responses = result.getRecords().stream().map(c -> {

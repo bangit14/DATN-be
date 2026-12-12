@@ -30,10 +30,12 @@ public class AdminController {
             @RequestParam(name = "role", required = false) String role,
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "sortBy", defaultValue = "createdAt") String sortBy,
+            @RequestParam(name = "sortDir", defaultValue = "desc") String sortDir
     ) {
         return ResponseEntity.ok(ApiResponse.success("ADMIN_200", "List users success",
-                adminService.listUsers(q, role, status, page, size)));
+                adminService.listUsers(q, role, status, page, size, sortBy, sortDir)));
     }
 
 

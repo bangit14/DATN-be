@@ -12,7 +12,7 @@ Phiên bản kiến trúc **Modular Monolith** (Spring Boot 3.4.3, Java 21) gộ
 - `application/`: Ứng tuyển, theo dõi trạng thái, thống kê dashboard employer, và hàng đợi Redis Streams (`MatchJobProducer` / `MatchJobWorker`) chấm điểm CV–JD qua AI service.
 
 ## Chạy với Docker Compose
-1. Tạo file `.env` từ `.env.example` và điền thông tin AWS S3 / Google OAuth (nếu cần).
+1. Copy `src/main/resources/application.example.yml` thành `application.yml` (cùng thư mục) và điền các giá trị `CHANGE_ME`. Mọi cấu hình chỉ nằm trong file này (đã gitignore).
 2. Khởi chạy PostgreSQL (pgvector), Redis và Backend:
    ```bash
    docker compose up -d --build
@@ -21,7 +21,7 @@ Phiên bản kiến trúc **Modular Monolith** (Spring Boot 3.4.3, Java 21) gộ
 
 ## Chạy Local (Maven)
 1. Bật PostgreSQL (`pgvector`) và Redis (có thể dùng `docker compose up -d db redis`).
-2. Tạo `.env` từ `.env.example` rồi chạy:
+2. Tạo `application.yml` như bước trên rồi chạy:
    ```bash
    ./mvnw spring-boot:run
    ```

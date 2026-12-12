@@ -16,7 +16,9 @@ public interface SkillDbMapper extends BaseMapper<Skill> {
     IPage<SkillResponse> searchSkillsPage(
             Page<?> page,
             @Param("keyword") String keyword,
-            @Param("categoryId") Long categoryId
+            @Param("categoryId") Long categoryId,
+            @Param("sortBy") String sortBy,
+            @Param("sortDir") String sortDir
     );
 
     List<SkillResponse> searchSkillsWithCategory(

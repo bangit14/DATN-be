@@ -52,11 +52,13 @@ public class SkillCategoryController {
     public ResponseEntity<ApiResponse<ListDataRes<SkillCategoryResponse>>> getAllCategories(
             @RequestParam(value = "page", required = false, defaultValue = "1") int page,
             @RequestParam(value = "size", required = false, defaultValue = "1000") int size,
-            @RequestParam(value = "q", required = false, defaultValue = "") String keyword
+            @RequestParam(value = "q", required = false, defaultValue = "") String keyword,
+            @RequestParam(value = "sortBy", required = false, defaultValue = "name") String sortBy,
+            @RequestParam(value = "sortDir", required = false, defaultValue = "asc") String sortDir
     ) {
         ListDataRes<SkillCategoryResponse> result = (size >= 1000 && keyword.isBlank())
                 ? categoryService.getAllCategories()
-                : categoryService.getCategoriesPage(page, size, keyword);
+                : categoryService.getCategoriesPage(page, size, keyword, sortBy, sortDir);
 
         return ResponseEntity
                 .status(SuccessCode.GET_SUCCESS.getStatus())

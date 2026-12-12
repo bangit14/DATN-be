@@ -3,15 +3,15 @@ services:
     image: pgvector/pgvector:pg16
     container_name: it-job-monolith-db
     environment:
-      POSTGRES_DB: ${DB_NAME:-job_db}
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_DB: job_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
     ports:
-      - "${DB_PORT:-5433}:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-job_db}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d job_db"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -21,7 +21,7 @@ services:
     container_name: it-job-monolith-redis
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "6379:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -35,23 +35,19 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: it-job-monolith-backend
-    env_file: ${ENV_FILE:-.env}
+    # Only container-network overrides of application.yml (Spring relaxed binding); everything else lives in application.yml
     environment:
-      SERVER_PORT: 8080
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-job_db}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      AI_MATCH_SERVICE_URL: ${AI_MATCH_SERVICE_URL:-http://host.docker.internal:8000}
-      AI_NLP_SERVICE_URL: ${AI_NLP_SERVICE_URL:-http://host.docker.internal:8087}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/job_db
+      SPRING_DATA_REDIS_HOST: redis
+      INTEGRATIONS_AI_MATCH_BASE_URL: http://host.docker.internal:8000
+      INTEGRATIONS_AI_NLP_BASE_URL: http://host.docker.internal:8087
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     ports:
-      - "${SERVER_PORT:-8080}:8080"
+      - "8080:8080"
 
 volumes:
   pgdata:

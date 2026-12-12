@@ -10,35 +10,42 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @Slf4j
 public class CvPdfExportService {
 
-    private byte[] regularFontBytes;
-    private byte[] boldFontBytes;
+    /** Family name (as written in the CV's CSS), weight and classpath file of each embedded font. */
+    private record EmbeddedFont(String family, int weight, String path) {}
+
+    // Roboto is the CV font; Noto Sans stays as the fallback named after it in the CV's font-family list.
+    private static final List<EmbeddedFont> FONTS = List.of(
+            new EmbeddedFont("Roboto", 400, "fonts/Roboto-Regular.ttf"),
+            new EmbeddedFont("Roboto", 700, "fonts/Roboto-Bold.ttf"),
+            new EmbeddedFont("Noto Sans", 400, "fonts/NotoSans-Regular.ttf"),
+            new EmbeddedFont("Noto Sans", 700, "fonts/NotoSans-Bold.ttf"));
+
+    private final Map<EmbeddedFont, byte[]> fontBytes = new LinkedHashMap<>();
 
     public CvPdfExportService() {
         loadFonts();
     }
 
     private void loadFonts() {
-        try {
-            ClassPathResource regularRes = new ClassPathResource("fonts/NotoSans-Regular.ttf");
-            if (regularRes.exists()) {
-                try (InputStream is = regularRes.getInputStream()) {
-                    this.regularFontBytes = is.readAllBytes();
-                }
+        for (EmbeddedFont font : FONTS) {
+            ClassPathResource res = new ClassPathResource(font.path());
+            if (!res.exists()) {
+                log.warn("Thiếu font {} trong resources", font.path());
+                continue;
             }
-
-            ClassPathResource boldRes = new ClassPathResource("fonts/NotoSans-Bold.ttf");
-            if (boldRes.exists()) {
-                try (InputStream is = boldRes.getInputStream()) {
-                    this.boldFontBytes = is.readAllBytes();
-                }
+            try (InputStream is = res.getInputStream()) {
+                fontBytes.put(font, is.readAllBytes());
+            } catch (Exception e) {
+                log.warn("Không thể tải font {}: {}", font.path(), e.getMessage());
             }
-        } catch (Exception e) {
-            log.warn("Không thể tải font tiếng Việt từ resources: {}", e.getMessage());
         }
     }
 
@@ -55,12 +62,8 @@ public class CvPdfExportService {
             builder.useUriResolver((baseUri, uri) -> uri != null && uri.startsWith("data:") ? uri : null);
 
             // Nhúng font tiếng Việt
-            if (regularFontBytes != null) {
-                builder.useFont(() -> new ByteArrayInputStream(regularFontBytes), "Noto Sans", 400, BaseRendererBuilder.FontStyle.NORMAL, true);
-            }
-            if (boldFontBytes != null) {
-                builder.useFont(() -> new ByteArrayInputStream(boldFontBytes), "Noto Sans", 700, BaseRendererBuilder.FontStyle.NORMAL, true);
-            }
+            fontBytes.forEach((font, bytes) -> builder.useFont(() -> new ByteArrayInputStream(bytes),
+                    font.family(), font.weight(), BaseRendererBuilder.FontStyle.NORMAL, true));
 
             builder.withHtmlContent(htmlContent, null);
             builder.toStream(os);
