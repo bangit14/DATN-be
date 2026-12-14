@@ -127,16 +127,16 @@ public class S3FileStorageService {
     }
 
     /** Stores a generated online-CV PDF and returns only its S3 object key. */
-    public String storeGeneratedPdfKey(Long studentId, Long cvId, byte[] pdfBytes) throws IOException {
+    public String storeGeneratedPdfKey(Long candidateUserId, Long cvId, byte[] pdfBytes) throws IOException {
         ensureConfigured();
-        if (studentId == null || cvId == null || pdfBytes == null || pdfBytes.length == 0) {
+        if (candidateUserId == null || cvId == null || pdfBytes == null || pdfBytes.length == 0) {
             throw new IOException("Generated PDF must not be empty");
         }
         if (pdfBytes.length > MAX_CV_SIZE) {
             throw new IOException("Generated PDF must not exceed 10 MB");
         }
 
-        String key = "cv/online/" + studentId + "/" + cvId + "-" + UUID.randomUUID() + ".pdf";
+        String key = "cv/online/" + candidateUserId + "/" + cvId + "-" + UUID.randomUUID() + ".pdf";
         try {
             PutObjectRequest request = PutObjectRequest.builder()
                     .bucket(bucketName)

@@ -55,7 +55,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvSummaryDto uploadExtractAndSaveCv(Long studentId, String cvName, MultipartFile file) {
+    public CvSummaryDto uploadExtractAndSaveCv(Long candidateUserId, String cvName, MultipartFile file) {
         String fileKey;
         String rawText;
         try {
@@ -71,12 +71,12 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         }
 
         Long existingCount = cvDbMapper.selectCount(
-                new LambdaQueryWrapper<CV>().eq(CV::getStudentId, studentId)
+                new LambdaQueryWrapper<CV>().eq(CV::getCandidateUserId, candidateUserId)
         );
         boolean isFirstCv = (existingCount == null || existingCount == 0);
 
         CV newCv = new CV();
-        newCv.setStudentId(studentId);
+        newCv.setCandidateUserId(candidateUserId);
         newCv.setCvName(cvName);
         newCv.setCvUrl(fileKey);
         newCv.setDefault(isFirstCv);
@@ -86,10 +86,10 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         cvDbMapper.insert(newCv);
 
         try {
-            log.info("Đang cập nhật CV URL cho student {} trong Profile domain...", studentId);
-            candidateService.updateCvUrl(studentId, fileKey);
+            log.info("Đang cập nhật CV URL cho ứng viên {} trong Profile domain...", candidateUserId);
+            candidateService.updateCvUrl(candidateUserId, fileKey);
         } catch (Exception e) {
-            log.error("Lỗi khi cập nhật CV URL cho student {}: {}", studentId, e.getMessage());
+            log.error("Lỗi khi cập nhật CV URL cho ứng viên {}: {}", candidateUserId, e.getMessage());
         }
 
         eventPublisher.publishEvent(new CvUploadedEvent(newCv.getId(), rawText));
@@ -113,7 +113,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
     private CvDetailDto mapToCvDetailDto(CV cv) {
         return CvDetailDto.builder()
                 .id(cv.getId())
-                .studentId(cv.getStudentId())
+                .candidateUserId(cv.getCandidateUserId())
                 .cvName(cv.getCvName())
                 .templateKey(cv.getTemplateKey())
                 .contentJson(cv.getContentJson())
@@ -128,9 +128,9 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional(readOnly = true)
-    public List<CvSummaryDto> findAllByStudentId(Long studentId) {
+    public List<CvSummaryDto> findAllByCandidateUserId(Long candidateUserId) {
         List<CV> cvs = cvDbMapper.selectList(
-                new LambdaQueryWrapper<CV>().eq(CV::getStudentId, studentId)
+                new LambdaQueryWrapper<CV>().eq(CV::getCandidateUserId, candidateUserId)
         );
         return cvs.stream()
                 .map(this::mapToCvSummaryDto)
@@ -139,11 +139,11 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional(readOnly = true)
-    public CvDetailDto findCvDetailById(Long cvId, Long studentId) {
+    public CvDetailDto findCvDetailById(Long cvId, Long candidateUserId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
-                        .eq(CV::getStudentId, studentId)
+                        .eq(CV::getCandidateUserId, candidateUserId)
         );
         if (cv == null) {
             throw new ResourceNotFoundException("Không tìm thấy CV hoặc bạn không có quyền xem CV này.");
@@ -153,13 +153,13 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto createOnlineCv(Long studentId, OnlineCvRequest request) {
+    public CvDetailDto createOnlineCv(Long candidateUserId, OnlineCvRequest request) {
         CV cv = new CV();
-        cv.setStudentId(studentId);
+        cv.setCandidateUserId(candidateUserId);
         cv.setCvName(request.getCvName().trim());
         cv.setTemplateKey(request.getTemplateKey().trim());
         cv.setContentJson(request.getContentJson());
-        cv.setDefault(!cvDbMapper.exists(new LambdaQueryWrapper<CV>().eq(CV::getStudentId, studentId)));
+        cv.setDefault(!cvDbMapper.exists(new LambdaQueryWrapper<CV>().eq(CV::getCandidateUserId, candidateUserId)));
         cv.setCreatedAt(OffsetDateTime.now());
         cv.setUpdatedAt(OffsetDateTime.now());
         cvDbMapper.insert(cv);
@@ -168,8 +168,8 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto updateOnlineCv(Long cvId, Long studentId, OnlineCvRequest request) {
-        CV cv = findOwnedCv(cvId, studentId);
+    public CvDetailDto updateOnlineCv(Long cvId, Long candidateUserId, OnlineCvRequest request) {
+        CV cv = findOwnedCv(cvId, candidateUserId);
         cv.setCvName(request.getCvName().trim());
         cv.setTemplateKey(request.getTemplateKey().trim());
         cv.setContentJson(request.getContentJson());
@@ -180,13 +180,13 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvDetailDto exportOnlineCvPdf(Long cvId, Long studentId, String htmlContent) {
-        CV cv = findOwnedCv(cvId, studentId);
+    public CvDetailDto exportOnlineCvPdf(Long cvId, Long candidateUserId, String htmlContent) {
+        CV cv = findOwnedCv(cvId, candidateUserId);
         byte[] pdfBytes = cvPdfExportService.exportToPdf(htmlContent);
 
         try {
             String previousPdfKey = cv.getPdfUrl();
-            String pdfKey = s3FileStorageService.storeGeneratedPdfKey(studentId, cvId, pdfBytes);
+            String pdfKey = s3FileStorageService.storeGeneratedPdfKey(candidateUserId, cvId, pdfBytes);
             cv.setPdfUrl(pdfKey);
             cv.setUpdatedAt(OffsetDateTime.now());
             cvDbMapper.updateById(cv);
@@ -201,12 +201,12 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public CvSummaryDto updateCvName(Long cvId, Long studentId, String newCvName) {
+    public CvSummaryDto updateCvName(Long cvId, Long candidateUserId, String newCvName) {
         CV cv = cvDbMapper.selectById(cvId);
         if (cv == null) {
             throw new ResourceNotFoundException("Không tìm thấy CV");
         }
-        if (!cv.getStudentId().equals(studentId)) {
+        if (!cv.getCandidateUserId().equals(candidateUserId)) {
             throw new SecurityException("CV này không phải của bạn!");
         }
         cv.setCvName(newCvName);
@@ -216,18 +216,18 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void deleteCv(Long cvId, Long studentId) {
+    public void deleteCv(Long cvId, Long candidateUserId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
-                        .eq(CV::getStudentId, studentId)
+                        .eq(CV::getCandidateUserId, candidateUserId)
         );
         if (cv == null) {
             throw new ResourceNotFoundException("Không tìm thấy CV hoặc bạn không có quyền xóa CV này.");
         }
 
         boolean inUse = applicationDbMapper.exists(new LambdaQueryWrapper<Application>()
-                .eq(Application::getStudentId, studentId)
+                .eq(Application::getCandidateUserId, candidateUserId)
                 .eq(Application::getCvId, cvId)
                 .ne(Application::getStatus, ApplicationStatus.WITHDRAWN));
         if (inUse) {
@@ -246,19 +246,20 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void setDefaultCv(Long cvId, Long studentId) {
-        // Reset all student's CVs to not default
+    public void setDefaultCv(Long cvId, Long candidateUserId) {
+        // Reset all candidate's CVs to not default
         cvDbMapper.update(
                 null,
                 new LambdaUpdateWrapper<CV>()
-                        .set(CV::isDefault, false)
-                        .eq(CV::getStudentId, studentId)
+                        // not set(CV::isDefault, ..): Lombok's isDefault() reads as property "default", which has no column cache
+                        .setSql("is_default = false")
+                        .eq(CV::getCandidateUserId, candidateUserId)
         );
 
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
-                        .eq(CV::getStudentId, studentId)
+                        .eq(CV::getCandidateUserId, candidateUserId)
         );
         if (cv == null) {
             throw new ResourceNotFoundException("CV không tồn tại");
@@ -269,8 +270,8 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
     @Override
     @Transactional
-    public void reprocessCv(Long cvId, Long studentId) {
-        CV cv = findOwnedCv(cvId, studentId);
+    public void reprocessCv(Long cvId, Long candidateUserId) {
+        CV cv = findOwnedCv(cvId, candidateUserId);
         if (cv.getRawText() == null || cv.getRawText().isBlank()) {
             throw new ResourceNotFoundException("CV không có nội dung văn bản để phân tích.");
         }
@@ -279,11 +280,11 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         eventPublisher.publishEvent(new CvUploadedEvent(cvId, cv.getRawText()));
     }
 
-    private CV findOwnedCv(Long cvId, Long studentId) {
+    private CV findOwnedCv(Long cvId, Long candidateUserId) {
         CV cv = cvDbMapper.selectOne(
                 new LambdaQueryWrapper<CV>()
                         .eq(CV::getId, cvId)
-                        .eq(CV::getStudentId, studentId)
+                        .eq(CV::getCandidateUserId, candidateUserId)
         );
         if (cv == null) {
             throw new ResourceNotFoundException("CV not found or you do not have permission to access it.");
@@ -327,7 +328,14 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         if (cv == null) return null;
         EmployerCvResponse.EmployerCvResponseBuilder builder = EmployerCvResponse.builder()
                 .id(cv.getId())
-                .studentId(cv.getStudentId())
+                .candidateUserId(cv.getCandidateUserId())
+                .fullName(cv.getCandidateName())
+                .headline(cv.getCandidateHeadline())
+                .address(cv.getCandidateAddress())
+                .avatarUrl(s3FileStorageService.presignedUrl(cv.getCandidateAvatarKey()))
+                .experienceYears(cv.getCandidateExperienceYears())
+                .openToWork(cv.getCandidateOpenToWork())
+                .skills(cv.getCandidateSkills() == null ? List.of() : List.of(cv.getCandidateSkills().split("\\|\\|")))
                 .cvName(cv.getCvName())
                 .templateId(cv.getTemplateId())
                 .cvUrl(s3FileStorageService.presignedUrl(cv.getCvUrl()))
@@ -359,10 +367,12 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         query.setPageIndex(request.getPageIndex());
         query.setPageSize(request.getPageSize());
         query.setKeyword(request.getKeyword() != null ? request.getKeyword().trim() : null);
-        query.setStudentId(request.getStudentId());
+        query.setCandidateUserId(request.getCandidateUserId());
         query.setIsDefault(request.getIsDefault());
         query.setNlpStatus(request.getNlpStatus() != null ? request.getNlpStatus().trim() : null);
         query.setEducationLevel(request.getEducationLevel() != null ? request.getEducationLevel().trim() : null);
+        query.setSkill(request.getSkill() != null ? request.getSkill().trim() : null);
+        query.setLocation(request.getLocation() != null ? request.getLocation().trim() : null);
         query.setYearsTotalMin(request.getYearsTotalMin());
         query.setYearsTotalMax(request.getYearsTotalMax());
         query.setCvIds(request.getCvIds());

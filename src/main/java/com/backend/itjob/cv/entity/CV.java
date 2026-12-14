@@ -17,7 +17,7 @@ public class CV {
     private Long id;
 
     @TableField("user_id")
-    private Long studentId;
+    private Long candidateUserId;
 
     @TableField("cv_name")
     private String cvName;
@@ -68,4 +68,21 @@ public class CV {
 
     @TableField(exist = false)
     private CvNorm cvNorm;
+
+    // Owner's public profile, filled only by the employer CV search query.
+    @TableField(exist = false)
+    private String candidateName;
+    @TableField(exist = false)
+    private String candidateHeadline;
+    @TableField(exist = false)
+    private String candidateAddress;
+    @TableField(exist = false)
+    private String candidateAvatarKey;
+    @TableField(exist = false)
+    private Integer candidateExperienceYears;
+    @TableField(exist = false)
+    private Boolean candidateOpenToWork;
+    /** Skill names joined with "||". */
+    @TableField(exist = false)
+    private String candidateSkills;
 }

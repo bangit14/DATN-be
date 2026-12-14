@@ -23,6 +23,8 @@ public class JobPostResponse {
     private String benefits;
     private String level;
     private String jdText;
+    /** Set when an admin took the post down (status REJECTED). */
+    private String removedReason;
     private String duration;
     private String location;
     private BigDecimal minSalary;

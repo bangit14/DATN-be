@@ -12,11 +12,12 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.backend.itjob.application.entity.Application;
 
 public interface ApplicationService extends IService<Application> {
-    ApplicationResponse applyJob(Long studentId, ApplyRequest request);
-    List<ApplicationResponse> getMyApplications(Long studentId);
+    ApplicationResponse applyJob(Long candidateUserId, ApplyRequest request);
+    List<ApplicationResponse> getMyApplications(Long candidateUserId);
     ApplicationResponse getApplicationDetailForEmployer(Long employerId, Long applicationId);
     Page<ApplicationResponse> getApplicationsByPostId(Long employerId, Long jobPostId, int page, int size);
+    Page<ApplicationResponse> getEmployerApplications(Long employerId, ApplicationStatus status, int page, int size);
     void updateApplicationStatus(Long employerId, Long applicationId, ApplicationStatus status, String note);
-    boolean isCvInUse(Long studentId, Long cvId);
+    boolean isCvInUse(Long candidateUserId, Long cvId);
     EmployerDashboardStatsDto getStatsForEmployer(Long employerId, List<Long> postIds);
 }

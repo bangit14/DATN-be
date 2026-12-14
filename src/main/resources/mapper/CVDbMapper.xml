@@ -4,22 +4,36 @@
 
     <select id="getCvPageForEmployer" parameterType="com.backend.itjob.cv.dto.MappedCvQuery"
             resultType="com.backend.itjob.cv.entity.CV">
-        select t0.*
+        select t0.*,
+               p.full_name as candidate_name, p.headline as candidate_headline, p.address as candidate_address,
+               p.avatar_key as candidate_avatar_key, p.experience_years as candidate_experience_years,
+               p.is_open_to_work as candidate_open_to_work,
+               (select string_agg(s.name, '||' order by s.name) from candidate_skills cs join skills s on s.id = cs.skill_id
+                where cs.candidate_id = p.id) as candidate_skills
         from cvs t0
+        join candidate_profiles p on p.user_id = t0.user_id and p.profile_visibility = 'PUBLIC'
         left join cv_norms t1 on t0.id = t1.cv_id
         where t0.deleted_at is null
-        and exists (
-            select 1 from candidate_profiles p
-            where p.user_id = t0.user_id and p.profile_visibility = 'PUBLIC'
-        )
         <if test="query.keyword != null and query.keyword.trim() != ''">
             and (
                 lower(t0.cv_name) like lower(concat('%', #{query.keyword}, '%'))
                 or lower(t0.raw_text) like lower(concat('%', #{query.keyword}, '%'))
+                or lower(p.full_name) like lower(concat('%', #{query.keyword}, '%'))
+                or lower(p.headline) like lower(concat('%', #{query.keyword}, '%'))
             )
         </if>
-        <if test="query.studentId != null">
-            and t0.user_id = #{query.studentId}
+        <if test="query.skill != null and query.skill.trim() != ''">
+            and (
+                lower(t0.raw_text) like lower(concat('%', #{query.skill}, '%'))
+                or exists (select 1 from candidate_skills cs join skills s on s.id = cs.skill_id
+                           where cs.candidate_id = p.id and lower(s.name) like lower(concat('%', #{query.skill}, '%')))
+            )
+        </if>
+        <if test="query.location != null and query.location.trim() != ''">
+            and lower(p.address) like lower(concat('%', #{query.location}, '%'))
+        </if>
+        <if test="query.candidateUserId != null">
+            and t0.user_id = #{query.candidateUserId}
         </if>
         <if test="query.isDefault != null">
             and t0.is_default = #{query.isDefault}

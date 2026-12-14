@@ -39,7 +39,7 @@ public class MatchingServiceImpl implements MatchingService {
         if (cv == null || cv.getDeletedAt() != null) {
             throw new IllegalArgumentException("CV not found: " + request.getCvId());
         }
-        if (!Objects.equals(cv.getStudentId(), userId)) {
+        if (!Objects.equals(cv.getCandidateUserId(), userId)) {
             throw new SecurityException("CV does not belong to user");
         }
 

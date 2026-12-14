@@ -17,7 +17,11 @@
                 or lower(t0.description) like lower(concat('%', #{query.keyword}, '%'))
                 or lower(t0.requirements) like lower(concat('%', #{query.keyword}, '%'))
                 or lower(t0.position) like lower(concat('%', #{query.keyword}, '%'))
+                or t0.company_id in (select c.id from companies c where lower(c.name) like lower(concat('%', #{query.keyword}, '%')))
             )
+        </if>
+        <if test="query.level != null and query.level.trim() != ''">
+            and lower(t0.level) = lower(#{query.level})
         </if>
         <if test="query.companyId != null">
             and t0.company_id = #{query.companyId}

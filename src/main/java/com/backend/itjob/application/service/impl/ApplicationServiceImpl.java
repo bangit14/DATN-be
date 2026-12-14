@@ -66,9 +66,9 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
     private final MatchJobProducer matchJobProducer;
 
     @Override
-    public boolean isCvInUse(Long studentId, Long cvId) {
+    public boolean isCvInUse(Long candidateUserId, Long cvId) {
         return applicationDbMapper.exists(new LambdaQueryWrapper<Application>()
-                .eq(Application::getStudentId, studentId)
+                .eq(Application::getCandidateUserId, candidateUserId)
                 .eq(Application::getCvId, cvId)
                 .ne(Application::getStatus, ApplicationStatus.WITHDRAWN));
     }
@@ -95,17 +95,17 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
 
     @Override
     @Transactional
-    public ApplicationResponse applyJob(Long studentId, ApplyRequest request) {
+    public ApplicationResponse applyJob(Long candidateUserId, ApplyRequest request) {
         if (request == null || request.getJobPostId() == null || request.getCvId() == null
                 || (request.getCoverLetter() != null && request.getCoverLetter().length() > 5000)) {
             throw new AppException(ErrorCode.VALIDATION_FAILED);
         }
 
-        // 1. Check duplicate apply. Only a rejected application may be re-submitted (the (job, student)
+        // 1. Check duplicate apply. Only a rejected application may be re-submitted (the (job, candidate)
         // pair is unique, so that row is reused), and only after the cooldown and below the attempt cap.
         Application prior = applicationDbMapper.selectOne(
                 new LambdaQueryWrapper<Application>()
-                        .eq(Application::getStudentId, studentId)
+                        .eq(Application::getCandidateUserId, candidateUserId)
                         .eq(Application::getJobPostId, request.getJobPostId())
         );
         if (prior != null) {
@@ -138,7 +138,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
         // 3. Validate CV & capture immutable snapshot at apply time
         CvDetailDto cvData;
         try {
-            cvData = cvService.findCvDetailById(request.getCvId(), studentId);
+            cvData = cvService.findCvDetailById(request.getCvId(), candidateUserId);
             if (cvData == null) throw new AppException(ErrorCode.CV_NOT_FOUND);
         } catch (Exception e) {
             log.error("Error verifying CV ownership: {}", e.getMessage());
@@ -158,7 +158,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .jobPostId(request.getJobPostId())
                 .employerId(jobData.getPostedBy())
                 .companyId(jobData.getCompanyId())
-                .studentId(studentId)
+                .candidateUserId(candidateUserId)
                 .build();
         app.setCompanyId(jobData.getCompanyId());
         app.setCvId(request.getCvId());
@@ -183,7 +183,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .applicationId(app.getId())
                 .fromStatus(priorStatus != null ? priorStatus.getValue() : null)
                 .toStatus(ApplicationStatus.SUBMITTED.getValue())
-                .changedBy(studentId)
+                .changedBy(candidateUserId)
                 .note(prior != null ? "Re-applied (#" + app.getApplyCount() + ")" : "Initial submission")
                 .changedAt(now)
                 .build());
@@ -227,19 +227,19 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                     .build());
         }
 
-        // Fetch data enrichment (Student Profile & Job Title)
-        String studentName = "Unknown";
-        String studentAvatar = null;
+        // Fetch data enrichment (Candidate Profile & Job Title)
+        String candidateName = "Unknown";
+        String candidateAvatar = null;
         String jobTitle = "Unknown Job";
 
-        // Lấy thông tin Student
+        // Lấy thông tin ứng viên
         try {
-            String fullName = candidateService.getFullNameByUserId(app.getStudentId());
+            String fullName = candidateService.getFullNameByUserId(app.getCandidateUserId());
             if (fullName != null) {
-                studentName = fullName;
+                candidateName = fullName;
             }
         } catch (Exception e) {
-            log.warn("Could not fetch student name for app {}: {}", applicationId, e.getMessage());
+            log.warn("Could not fetch candidate name for app {}: {}", applicationId, e.getMessage());
         }
 
         // Lấy thông tin Job (để hiển thị title)
@@ -254,7 +254,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
         String cvUrl = s3FileStorageService.presignedUrl(app.getCvFileKeySnapshot());
         if (cvUrl == null) {
             try {
-                var cvRes = cvService.findCvDetailById(app.getCvId(), app.getStudentId());
+                var cvRes = cvService.findCvDetailById(app.getCvId(), app.getCandidateUserId());
                 if (cvRes != null) {
                     // uploaded file first, otherwise the exported PDF of an online CV
                     cvUrl = cvRes.getCvUrl() != null ? cvRes.getCvUrl() : cvRes.getPdfUrl();
@@ -266,19 +266,19 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
 
         // Map response
         ApplicationResponse response = mapToResponse(app, jobTitle, null);
-        response.setStudentName(studentName);
-        response.setStudentAvatar(studentAvatar);
+        response.setCandidateName(candidateName);
+        response.setCandidateAvatar(candidateAvatar);
         response.setCvUrl(cvUrl);
 
         return response;
     }
 
     @Override
-    public List<ApplicationResponse> getMyApplications(Long studentId) {
+    public List<ApplicationResponse> getMyApplications(Long candidateUserId) {
         // Lấy list từ DB
         List<Application> apps = applicationDbMapper.selectList(
                 new LambdaQueryWrapper<Application>()
-                        .eq(Application::getStudentId, studentId)
+                        .eq(Application::getCandidateUserId, candidateUserId)
                         .orderByDesc(Application::getAppliedAt)
         );
 
@@ -307,7 +307,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .jobPostId(app.getJobPostId())
                 .jobTitle(jobTitle)
                 .companyName(companyName)
-                .studentId(app.getStudentId())
+                .candidateUserId(app.getCandidateUserId())
                 .cvId(app.getCvId())
                 .coverLetter(app.getCoverLetter())
                 .status(app.getStatus())
@@ -324,11 +324,23 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
 
     @Override
     public Page<ApplicationResponse> getApplicationsByPostId(Long employerId, Long jobPostId, int page, int size) {
+        return pageEmployerApplications(employerId, jobPostId, null, page, size);
+    }
+
+    @Override
+    public Page<ApplicationResponse> getEmployerApplications(Long employerId, ApplicationStatus status, int page, int size) {
+        return pageEmployerApplications(employerId, null, status, page, size);
+    }
+
+    /** jobPostId / status null = no filter on that column. */
+    private Page<ApplicationResponse> pageEmployerApplications(Long employerId, Long jobPostId, ApplicationStatus status,
+                                                               int page, int size) {
         com.baomidou.mybatisplus.extension.plugins.pagination.Page<Application> mpPage =
                 new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page + 1, size);
 
         LambdaQueryWrapper<Application> wrapper = new LambdaQueryWrapper<Application>()
-                .eq(Application::getJobPostId, jobPostId)
+                .eq(jobPostId != null, Application::getJobPostId, jobPostId)
+                .eq(status != null, Application::getStatus, status)
                 .eq(Application::getEmployerId, employerId)
                 // Best AI match first; not-yet-scored (NULL) last instead of Postgres' default NULLS FIRST.
                 .last("ORDER BY match_score DESC NULLS LAST, applied_at DESC");
@@ -339,24 +351,20 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
             return Page.empty();
         }
 
-        String jobTitle = "Unknown Job";
-        try {
-            JobPostResponse jobRes = jobPostService.getPostDetail(jobPostId);
-            if (jobRes != null) jobTitle = jobRes.getTitle();
-        } catch (Exception ignored) {
-        }
-        final String finalJobTitle = jobTitle;
+        List<Long> postIds = mpPage.getRecords().stream().map(Application::getJobPostId).distinct().toList();
+        Map<Long, String> jobTitles = jobPostMapper.selectBatchIds(postIds).stream()
+                .collect(Collectors.toMap(JobPost::getId, JobPost::getTitle, (a, b) -> a));
 
-        List<Long> studentIds = mpPage.getRecords().stream()
-                .map(Application::getStudentId)
+        List<Long> candidateUserIds = mpPage.getRecords().stream()
+                .map(Application::getCandidateUserId)
                 .distinct()
                 .collect(Collectors.toList());
 
         Map<Long, CandidateResponse> tempMap = new HashMap<>();
 
-        if (!studentIds.isEmpty()) {
+        if (!candidateUserIds.isEmpty()) {
             try {
-                List<CandidateResponse> profiles = candidateService.getBasicInfoBatch(studentIds);
+                List<CandidateResponse> profiles = candidateService.getBasicInfoBatch(candidateUserIds);
                 if (profiles != null) {
                     tempMap = profiles.stream()
                             .collect(Collectors.toMap(
@@ -370,17 +378,17 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
             }
         }
 
-        final Map<Long, CandidateResponse> studentMap = tempMap;
+        final Map<Long, CandidateResponse> candidateMap = tempMap;
 
         List<ApplicationResponse> responses = mpPage.getRecords().stream().map(app -> {
-            CandidateResponse studentInfo = studentMap.get(app.getStudentId());
+            CandidateResponse candidateInfo = candidateMap.get(app.getCandidateUserId());
 
-            String studentName = (studentInfo != null) ? studentInfo.getFullName() : "Unknown Candidate";
-            String studentAvatar = (studentInfo != null) ? studentInfo.getAvatarUrl() : null;
+            String candidateName = (candidateInfo != null) ? candidateInfo.getFullName() : "Unknown Candidate";
+            String candidateAvatar = (candidateInfo != null) ? candidateInfo.getAvatarUrl() : null;
 
-            ApplicationResponse res = mapToResponse(app, finalJobTitle, null);
-            res.setStudentName(studentName);
-            res.setStudentAvatar(studentAvatar);
+            ApplicationResponse res = mapToResponse(app, jobTitles.getOrDefault(app.getJobPostId(), "Unknown Job"), null);
+            res.setCandidateName(candidateName);
+            res.setCandidateAvatar(candidateAvatar);
 
             return res;
         }).collect(Collectors.toList());

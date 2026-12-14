@@ -32,7 +32,7 @@ public class Application {
     private Long companyId;
 
     @TableField("candidate_user_id")
-    private Long studentId;
+    private Long candidateUserId;
 
     @TableField("cv_id")
     private Long cvId;

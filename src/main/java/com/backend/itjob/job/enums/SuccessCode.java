@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 public enum SuccessCode {
 
     PROFILE_FETCHED("STU_001", "Profile fetched successfully", HttpStatus.OK),
-    STUDENT_PROFILE_AUTO_CREATED("STU_002", "Student profile auto-created successfully", HttpStatus.CREATED),
+    CANDIDATE_PROFILE_AUTO_CREATED("STU_002", "Candidate profile auto-created successfully", HttpStatus.CREATED),
     PROFILE_UPSERTED("STU_003", "Profile saved", HttpStatus.OK),
     SKILLS_UPDATED("STU_004", "Skills updated", HttpStatus.OK),
     EDU_UPDATED("STU_005", "Educations updated", HttpStatus.OK),

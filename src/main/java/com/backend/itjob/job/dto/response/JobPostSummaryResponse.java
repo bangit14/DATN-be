@@ -20,6 +20,7 @@ public class JobPostSummaryResponse {
     private String description;
     private WorkMode workMode;
     private PostStatus status;
+    private String removedReason;
     private BigDecimal minSalary;
     private BigDecimal maxSalary;
     private boolean salaryNegotiable;

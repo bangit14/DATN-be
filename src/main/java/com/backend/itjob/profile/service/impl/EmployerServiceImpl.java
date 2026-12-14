@@ -64,7 +64,7 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
     @Override
     @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('EMPLOYER')")
+    @PreAuthorize("hasAnyRole('EMPLOYER', 'ADMIN')") // admin user detail shows the HR's company too
     public EmployerResponse getByUserId(Long userId) {
         Objects.requireNonNull(userId, "userId must not be null");
         Employer employer = employerDbMapper.selectOne(

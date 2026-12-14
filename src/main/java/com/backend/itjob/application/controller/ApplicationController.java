@@ -4,6 +4,7 @@ import com.backend.itjob.common.dto.ApiResponse;
 import com.backend.itjob.application.dto.request.ApplyRequest;
 import com.backend.itjob.application.dto.request.UpdateApplicationStatusRequest;
 import com.backend.itjob.application.dto.response.ApplicationResponse;
+import com.backend.itjob.application.enums.ApplicationStatus;
 import com.backend.itjob.application.enums.SuccessCode;
 import com.backend.itjob.application.service.ApplicationService;
 import lombok.RequiredArgsConstructor;
@@ -41,8 +42,8 @@ public class ApplicationController {
     // Used by candidate-service before deleting a CV; scoped to the caller's own applications.
     @GetMapping("/cv-in-use/{cvId}")
     @PreAuthorize("hasRole('CANDIDATE')")
-    public boolean isCvInUse(@PathVariable("cvId") Long cvId, @AuthenticationPrincipal String studentIdStr) {
-        return applicationService.isCvInUse(Long.valueOf(studentIdStr), cvId);
+    public boolean isCvInUse(@PathVariable("cvId") Long cvId, @AuthenticationPrincipal String candidateUserIdStr) {
+        return applicationService.isCvInUse(Long.valueOf(candidateUserIdStr), cvId);
     }
 
     // 1. Sinh viên / Ứng viên nộp đơn
@@ -50,10 +51,10 @@ public class ApplicationController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<ApiResponse<ApplicationResponse>> applyJob(
             @RequestBody ApplyRequest request,
-            @AuthenticationPrincipal String studentIdStr) {
+            @AuthenticationPrincipal String candidateUserIdStr) {
 
-        Long studentId = Long.valueOf(studentIdStr);
-        ApplicationResponse response = applicationService.applyJob(studentId, request);
+        Long candidateUserId = Long.valueOf(candidateUserIdStr);
+        ApplicationResponse response = applicationService.applyJob(candidateUserId, request);
 
         return ResponseEntity
                 .status(SuccessCode.APPLICATION_SUBMITTED.getStatus())
@@ -65,13 +66,13 @@ public class ApplicationController {
     }
 
     // 2. Sinh viên / Ứng viên xem lịch sử nộp đơn
-    @GetMapping({"/candidate/my-applications", "/student/my-applications", "/my-applications"})
+    @GetMapping({"/candidate/my-applications", "/my-applications"})
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<ApiResponse<List<ApplicationResponse>>> getMyApplications(
-            @AuthenticationPrincipal String studentIdStr) {
+            @AuthenticationPrincipal String candidateUserIdStr) {
 
-        Long studentId = Long.valueOf(studentIdStr);
-        List<ApplicationResponse> response = applicationService.getMyApplications(studentId);
+        Long candidateUserId = Long.valueOf(candidateUserIdStr);
+        List<ApplicationResponse> response = applicationService.getMyApplications(candidateUserId);
 
         return ResponseEntity
                 .status(SuccessCode.APPLICATION_LIST_FETCHED.getStatus())
@@ -119,6 +120,25 @@ public class ApplicationController {
         return ResponseEntity.ok(ApiResponse.success(
                 SuccessCode.APPLICATION_LIST_FETCHED.getCode(),
                 "Get candidate list successfully",
+                response
+        ));
+    }
+
+    // Tất cả đơn ứng tuyển vào các tin của nhà tuyển dụng (lọc status tuỳ chọn)
+    @GetMapping("/employer/applications")
+    @PreAuthorize("hasRole('EMPLOYER')")
+    public ResponseEntity<ApiResponse<Page<ApplicationResponse>>> getEmployerApplications(
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "status", required = false) ApplicationStatus status,
+            @AuthenticationPrincipal String employerIdStr) {
+
+        Page<ApplicationResponse> response = applicationService.getEmployerApplications(
+                Long.valueOf(employerIdStr), status, page, Math.min(size, 500));
+
+        return ResponseEntity.ok(ApiResponse.success(
+                SuccessCode.APPLICATION_LIST_FETCHED.getCode(),
+                SuccessCode.APPLICATION_LIST_FETCHED.getMessage(),
                 response
         ));
     }

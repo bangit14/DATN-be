@@ -16,15 +16,12 @@ public enum ErrorCode {
     TOKEN_INVALID("AUTH_006", "Invalid token", HttpStatus.UNAUTHORIZED),
 
     CANDIDATE_NOT_FOUND("CAN_001", "Candidate with userId not found", HttpStatus.NOT_FOUND),
-    STUDENT_NOT_FOUND("CAN_001", "Candidate with userId not found", HttpStatus.NOT_FOUND),
     EDUCATION_NOT_FOUND("CAN_002","Education not found", HttpStatus.NOT_FOUND),
     EXPERIENCE_NOT_FOUND("CAN_003", "Experience not found", HttpStatus.NOT_FOUND),
     PROJECT_NOT_FOUND("CAN_004", "Project not found", HttpStatus.NOT_FOUND),
     SOCIAL_LINK_NOT_FOUND("CAN_005", "Social link not found", HttpStatus.NOT_FOUND),
     CANDIDATE_SKILL_EXISTS("CAN_006", "Candidate already has this skill", HttpStatus.BAD_REQUEST),
-    STUDENT_SKILL_EXISTS("CAN_006", "Candidate already has this skill", HttpStatus.BAD_REQUEST),
     CANDIDATE_SKILL_NOT_FOUND("CAN_007", "Candidate does not have this skill", HttpStatus.BAD_REQUEST),
-    STUDENT_SKILL_NOT_FOUND("CAN_007", "Candidate does not have this skill", HttpStatus.BAD_REQUEST),
     PROFILE_NOT_PUBLIC("CAN_008", "Profile is private", HttpStatus.FORBIDDEN),
 
     SKILL_NOT_FOUND("SK_001", "Skill not found", HttpStatus.NOT_FOUND),

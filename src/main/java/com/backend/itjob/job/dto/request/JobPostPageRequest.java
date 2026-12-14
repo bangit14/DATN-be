@@ -29,9 +29,14 @@ public class JobPostPageRequest extends BasePageQuery {
     private SortDirectionEnum sortDirection;
 
     /**
-     * Quick text keyword across title, description, requirements, position
+     * Quick text keyword across title, description, requirements, position and company name
      */
     private String keyword;
+
+    /**
+     * Filter by level, case-insensitive (INTERN matches Intern)
+     */
+    private String level;
 
     /**
      * Filter by skill ID

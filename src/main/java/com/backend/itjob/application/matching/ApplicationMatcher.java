@@ -45,7 +45,7 @@ public class ApplicationMatcher {
         }
         String cvText = app.getCvRawTextSnapshot();
         if (StringUtils.isBlank(cvText)) {
-            CvDetailDto cv = cvService.findCvDetailById(app.getCvId(), app.getStudentId());
+            CvDetailDto cv = cvService.findCvDetailById(app.getCvId(), app.getCandidateUserId());
             cvText = cv == null ? null : StringUtils.firstNonBlank(cv.getRawText(), cv.getContentJson());
         }
         if (StringUtils.isBlank(cvText)) {

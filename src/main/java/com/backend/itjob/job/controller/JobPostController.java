@@ -171,15 +171,16 @@ public class JobPostController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> rejectPost(
             @AuthenticationPrincipal String adminId,
-            @RequestParam("postId") Long postId) {
-        jobPostService.rejectPost(postId);
-        log.info("Admin {} rejected post {}", adminId, postId);
+            @RequestParam("postId") Long postId,
+            @RequestBody @jakarta.validation.Valid com.backend.itjob.job.dto.request.RemovePostRequest request) {
+        jobPostService.rejectPost(postId, request.reason());
+        log.info("Admin {} took down post {}", adminId, postId);
 
         return ResponseEntity
                 .status(SuccessCode.POST_HIDDEN.getStatus())
                 .body(ApiResponse.success(
                         "POST_REJECTED",
-                        "Bài đăng đã bị từ chối phê duyệt",
+                        "Đã gỡ tin tuyển dụng",
                         null
                 ));
     }

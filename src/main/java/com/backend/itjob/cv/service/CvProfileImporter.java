@@ -56,10 +56,10 @@ public class CvProfileImporter {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCvUploaded(CvUploadedEvent event) {
         CV cv = cvDbMapper.selectById(event.cvId());
-        if (cv == null || cv.getStudentId() == null || event.rawText() == null || event.rawText().isBlank()) {
+        if (cv == null || cv.getCandidateUserId() == null || event.rawText() == null || event.rawText().isBlank()) {
             return;
         }
-        Long userId = cv.getStudentId();
+        Long userId = cv.getCandidateUserId();
         // profile services are @PreAuthorize-guarded and this async thread has no request auth: act as the CV owner
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken(userId.toString(), null,

@@ -15,7 +15,14 @@ import java.util.List;
 public class EmployerCvResponse {
 
     private Long id;
-    private Long studentId;
+    private Long candidateUserId;
+    private String fullName;
+    private String headline;
+    private String address;
+    private String avatarUrl;
+    private Integer experienceYears;
+    private Boolean openToWork;
+    private List<String> skills;
     private String cvName;
     private Long templateId;
     private String cvUrl;

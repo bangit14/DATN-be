@@ -362,12 +362,15 @@ public class AuthServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount>
 
         if (user.getPasswordHash() != null && !user.getPasswordHash().isBlank()) {
             if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
-                throw new AppException(ErrorCode.INVALID_CREDENTIALS, "Mật khẩu cũ không chính xác");
+                throw new AppException(ErrorCode.WRONG_OLD_PASSWORD);
+            }
+            if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+                throw new AppException(ErrorCode.SAME_PASSWORD);
             }
         }
 
         if (request.getConfirmPassword() != null && !request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new AppException(ErrorCode.INVALID_CREDENTIALS, "Mật khẩu xác nhận không khớp");
+            throw new AppException(ErrorCode.PASSWORD_CONFIRM_MISMATCH);
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));

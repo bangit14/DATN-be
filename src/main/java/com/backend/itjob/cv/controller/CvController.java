@@ -36,9 +36,9 @@ public class CvController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<CvDetailDto> createOnlineCv(
             @Valid @RequestBody OnlineCvRequest request,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(cvService.createOnlineCv(Long.valueOf(studentId), request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(cvService.createOnlineCv(Long.valueOf(candidateUserId), request));
     }
 
     @PutMapping("/{cvId}/online")
@@ -46,9 +46,9 @@ public class CvController {
     public ResponseEntity<CvDetailDto> updateOnlineCv(
             @PathVariable("cvId") Long cvId,
             @Valid @RequestBody OnlineCvRequest request,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        return ResponseEntity.ok(cvService.updateOnlineCv(cvId, Long.valueOf(studentId), request));
+        return ResponseEntity.ok(cvService.updateOnlineCv(cvId, Long.valueOf(candidateUserId), request));
     }
 
     @PostMapping("/{cvId}/online/export-pdf")
@@ -56,9 +56,9 @@ public class CvController {
     public ResponseEntity<CvDetailDto> exportOnlineCvPdf(
             @PathVariable("cvId") Long cvId,
             @Valid @RequestBody OnlineCvPdfRequest request,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        return ResponseEntity.ok(cvService.exportOnlineCvPdf(cvId, Long.valueOf(studentId), request.getHtmlContent()));
+        return ResponseEntity.ok(cvService.exportOnlineCvPdf(cvId, Long.valueOf(candidateUserId), request.getHtmlContent()));
     }
 
     @PostMapping("/upload")
@@ -66,18 +66,18 @@ public class CvController {
     public ResponseEntity<CvSummaryDto> uploadNewCv(
             @RequestParam("file") MultipartFile file,
             @RequestParam("cvName") String cvName,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        CvSummaryDto newCv = cvService.uploadExtractAndSaveCv(Long.valueOf(studentId), cvName, file);
+        CvSummaryDto newCv = cvService.uploadExtractAndSaveCv(Long.valueOf(candidateUserId), cvName, file);
         return new ResponseEntity<>(newCv, HttpStatus.CREATED);
     }
 
     @GetMapping("/my-cvs")
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<List<CvSummaryDto>> getMyCVs(
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        List<CvSummaryDto> cvs = cvService.findAllByStudentId(Long.valueOf(studentId));
+        List<CvSummaryDto> cvs = cvService.findAllByCandidateUserId(Long.valueOf(candidateUserId));
         return ResponseEntity.ok(cvs);
     }
 
@@ -85,9 +85,9 @@ public class CvController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<CvDetailDto> getCvById(
             @PathVariable("cvId") Long cvId,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        CvDetailDto cvDetail = cvService.findCvDetailById(cvId, Long.valueOf(studentId));
+        CvDetailDto cvDetail = cvService.findCvDetailById(cvId, Long.valueOf(candidateUserId));
         return ResponseEntity.ok(cvDetail);
     }
 
@@ -96,9 +96,9 @@ public class CvController {
     public ResponseEntity<CvSummaryDto> updateCvName(
             @PathVariable("cvId") Long cvId,
             @RequestBody UpdateCvNameRequest request,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        CvSummaryDto updatedCv = cvService.updateCvName(cvId, Long.valueOf(studentId), request.getNewCvName());
+        CvSummaryDto updatedCv = cvService.updateCvName(cvId, Long.valueOf(candidateUserId), request.getNewCvName());
         return ResponseEntity.ok(updatedCv);
     }
 
@@ -106,9 +106,9 @@ public class CvController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<Void> deleteCv(
             @PathVariable("cvId") Long cvId,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        cvService.deleteCv(cvId, Long.valueOf(studentId));
+        cvService.deleteCv(cvId, Long.valueOf(candidateUserId));
         return ResponseEntity.noContent().build();
     }
 
@@ -116,9 +116,9 @@ public class CvController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<String> setDefaultCv(
             @PathVariable("cvId") Long cvId,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        cvService.setDefaultCv(cvId, Long.valueOf(studentId));
+        cvService.setDefaultCv(cvId, Long.valueOf(candidateUserId));
         return ResponseEntity.ok("CV với id " + cvId + " đã được đặt làm mặc định.");
     }
 
@@ -126,9 +126,9 @@ public class CvController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public ResponseEntity<Void> reprocessCv(
             @PathVariable("cvId") Long cvId,
-            @AuthenticationPrincipal String studentId
+            @AuthenticationPrincipal String candidateUserId
     ) {
-        cvService.reprocessCv(cvId, Long.valueOf(studentId));
+        cvService.reprocessCv(cvId, Long.valueOf(candidateUserId));
         return ResponseEntity.accepted().build();
     }
 

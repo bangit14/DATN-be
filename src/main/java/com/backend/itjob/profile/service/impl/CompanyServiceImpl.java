@@ -2,6 +2,7 @@ package com.backend.itjob.profile.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.backend.itjob.common.core.base.BaseService;
+import com.backend.itjob.common.storage.S3FileStorageService;
 import com.backend.itjob.profile.dto.request.CompanyUpdateRequest;
 import com.backend.itjob.profile.dto.response.CompanyBasicResponse;
 import com.backend.itjob.profile.dto.response.CompanyResponse;
@@ -33,6 +34,17 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
     private final CompanyDbMapper companyDbMapper;
     private final EmployerDbMapper employerDbMapper;
     private final CompanyMapper companyMapper;
+    private final S3FileStorageService s3FileStorageService;
+
+    /** Uploaded logos are stored as S3 keys; seeded ones are full URLs and are returned as-is. */
+    private CompanyResponse toResponse(Company company) {
+        CompanyResponse response = companyMapper.toResponse(company);
+        String logo = response.getLogoUrl();
+        if (logo != null && !logo.startsWith("http")) {
+            response.setLogoUrl(s3FileStorageService.presignedUrl(logo));
+        }
+        return response;
+    }
 
     private String clean(String value) {
         return value != null && !value.isBlank() ? value.trim() : null;
@@ -89,7 +101,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
         company.setUpdatedAt(Instant.now());
         companyDbMapper.updateById(company);
 
-        return companyMapper.toResponse(company);
+        return toResponse(company);
     }
 
     @Override
@@ -109,7 +121,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
             throw new AppException(ErrorCode.COMPANY_NOT_FOUND);
         }
 
-        return companyMapper.toResponse(company);
+        return toResponse(company);
     }
 
     @Override
@@ -120,7 +132,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
         if (company == null) {
             throw new AppException(ErrorCode.COMPANY_NOT_FOUND);
         }
-        return companyMapper.toResponse(company);
+        return toResponse(company);
     }
 
     @Override
@@ -133,7 +145,7 @@ public class CompanyServiceImpl extends BaseService<CompanyDbMapper, Company> im
             return Collections.emptyList();
         }
         return list.stream()
-                .map(companyMapper::toResponse)
+                .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 

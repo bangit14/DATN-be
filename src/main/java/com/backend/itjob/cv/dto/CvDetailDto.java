@@ -14,7 +14,7 @@ import java.time.OffsetDateTime;
 public class CvDetailDto {
 
     private Long id;
-    private Long studentId;
+    private Long candidateUserId;
     private String cvName;
     private String templateKey;
     private String contentJson;

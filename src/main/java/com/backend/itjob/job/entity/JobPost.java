@@ -124,6 +124,10 @@ public class JobPost {
     @TableField("processed_at")
     private Instant processedAt;
 
+    /** Admin's reason for taking the post down (status REJECTED). */
+    @TableField(value = "removed_reason", updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.ALWAYS)
+    private String removedReason;
+
     /** Text of the JD file the employer uploaded; when set it is the JD candidates read and the AI scores against. */
     @TableField("jd_text")
     private String jdText;

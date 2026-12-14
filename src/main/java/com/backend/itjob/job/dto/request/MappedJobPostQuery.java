@@ -14,6 +14,7 @@ public class MappedJobPostQuery extends BasePageQuery {
     private boolean haveFilter;
     private List<GroupMappedJobPostFieldFilter> filters;
     private String keyword;
+    private String level; // compared case-insensitively: filters send INTERN, the job form stores Intern
     private Long skillId;
     private Long companyId;
     private List<Long> postIds;

@@ -3,6 +3,8 @@ package com.backend.itjob.job.dto.request;
 import com.backend.itjob.job.enums.WorkMode;
 import lombok.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Getter
@@ -22,6 +24,15 @@ public class JobPostUpdateRequest {
     private String duration;
     private String location;
     private WorkMode workMode;
+
+    // Pay, openings and deadline from the job form; null = not given (an update keeps the stored value).
+    private BigDecimal minSalary;
+    private BigDecimal maxSalary;
+    private Boolean salaryNegotiable;
+    private String currency;
+    private Integer vacancies;
+    /** Last day to apply: the post expires at the end of that day (Vietnam time). */
+    private LocalDate deadline;
 
     private List<JobSkillRequest> skills;
 }

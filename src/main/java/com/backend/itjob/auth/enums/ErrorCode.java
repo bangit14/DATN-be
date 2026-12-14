@@ -21,6 +21,10 @@ public enum ErrorCode {
     INVALID_GOOGLE_TOKEN("AUTH_010", "Invalid Google ID token", HttpStatus.UNAUTHORIZED),
     PROFILE_CREATION_FAILED("AUTH_011", "Failed to create user profile in profile service", HttpStatus.INTERNAL_SERVER_ERROR),
     EMPLOYER_REGISTRATION_DISABLED("AUTH_012", "Employer accounts must be created by an administrator", HttpStatus.FORBIDDEN),
+    // 400, not 401: a 401 makes the frontend refresh its session and retry instead of showing the error.
+    WRONG_OLD_PASSWORD("AUTH_014", "Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST),
+    PASSWORD_CONFIRM_MISMATCH("AUTH_015", "Mật khẩu xác nhận không khớp", HttpStatus.BAD_REQUEST),
+    SAME_PASSWORD("AUTH_016", "Mật khẩu mới phải khác mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
     EMPLOYER_ROLE_LOCKED("AUTH_013", "Employer accounts are tied to one company: their role cannot be changed, and other accounts cannot become employers", HttpStatus.BAD_REQUEST),
     ;
 

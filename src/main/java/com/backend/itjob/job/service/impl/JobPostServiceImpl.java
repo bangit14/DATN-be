@@ -147,7 +147,8 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         log.info("Creating job post by employer={}", employerUserId);
 
         JobPost post = new JobPost();
-        BeanUtils.copyProperties(request, post);
+        BeanUtils.copyProperties(request, post, nullProperties(request)); // nulls would fail on primitive fields
+        applyPayAndDeadline(post);
         post.setId(null);
         post.setPostedBy(employerUserId);
         post.setCreatedAt(Instant.now());
@@ -241,6 +242,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         }
 
         BeanUtils.copyProperties(request, post, nullProperties(request));
+        applyPayAndDeadline(post);
         post.setUpdatedAt(Instant.now());
 
         List<JobSkill> newSkills = new ArrayList<>();
@@ -281,7 +283,8 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         }
 
         // New text = new JD: applications scored against the old text are re-scored once the post is shown.
-        if (post.getStatus() != PostStatus.HIDDEN) {
+        // A post an admin took down stays down: editing it must not republish it.
+        if (post.getStatus() != PostStatus.HIDDEN && post.getStatus() != PostStatus.REJECTED) {
             publish(post);
         }
         jobPostDbMapper.updateById(post);
@@ -350,6 +353,9 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             throw new AppException(ErrorCode.POST_NOT_FOUND_OR_FORBIDDEN);
         }
 
+        if (post.getStatus() == PostStatus.REJECTED) {
+            throw new AppException(ErrorCode.POST_REMOVED_BY_ADMIN);
+        }
         if (post.getStatus() == PostStatus.ACTIVE) {
             post.setStatus(PostStatus.HIDDEN);
         } else if (post.getStatus() == PostStatus.HIDDEN) {
@@ -358,6 +364,22 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             post.setStatus(PostStatus.HIDDEN);
         }
         jobPostDbMapper.updateById(post);
+    }
+
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    /** A negotiable post has no figures; the deadline sets when the post expires (end of that day). */
+    private static void applyPayAndDeadline(JobPost post) {
+        if (post.isSalaryNegotiable()) {
+            post.setMinSalary(null);
+            post.setMaxSalary(null);
+        } else if (post.getMinSalary() != null && post.getMaxSalary() != null
+                && post.getMaxSalary().compareTo(post.getMinSalary()) < 0) {
+            throw new AppException(ErrorCode.INVALID_SALARY_RANGE);
+        }
+        if (post.getDeadline() != null) {
+            post.setExpiredAt(post.getDeadline().plusDays(1).atStartOfDay(VIETNAM).toInstant());
+        }
     }
 
     /** No moderation: a saved post is live at once; applications scored against an older text of it are re-scored. */
@@ -381,12 +403,14 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             throw new AppException(ErrorCode.POST_NOT_FOUND);
         }
 
-        if (post.getStatus() != PostStatus.PENDING) {
+        // Restores a post an admin took down (or one left PENDING from before moderation was dropped).
+        if (post.getStatus() != PostStatus.PENDING && post.getStatus() != PostStatus.REJECTED) {
             throw new AppException(ErrorCode.INVALID_POST_STATUS);
         }
 
         post.setUpdatedAt(Instant.now());
-        publish(post); // only posts left PENDING from before moderation was dropped
+        post.setRemovedReason(null);
+        publish(post);
         jobPostDbMapper.updateById(post);
         populateSkills(post);
         return toJobPostResponse(post);
@@ -395,20 +419,21 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(rollbackFor = Exception.class)
-    public void rejectPost(Long postId) {
+    public void rejectPost(Long postId, String reason) {
         Objects.requireNonNull(postId, "Post ID must not be null");
-        log.info("Rejecting post id={}", postId);
+        log.info("Admin taking down post id={}", postId);
 
         JobPost post = jobPostDbMapper.selectById(postId);
         if (post == null) {
             throw new AppException(ErrorCode.POST_NOT_FOUND);
         }
 
-        if (post.getStatus() != PostStatus.PENDING) {
+        if (post.getStatus() == PostStatus.REJECTED) {
             throw new AppException(ErrorCode.INVALID_POST_STATUS);
         }
 
         post.setStatus(PostStatus.REJECTED);
+        post.setRemovedReason(reason.trim());
         post.setUpdatedAt(Instant.now());
         jobPostDbMapper.updateById(post);
     }
@@ -479,6 +504,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         query.setPageIndex(request.getPageIndex());
         query.setPageSize(request.getPageSize());
         query.setKeyword(request.getKeyword() != null ? request.getKeyword().trim() : null);
+        query.setLevel(request.getLevel());
         query.setSkillId(request.getSkillId());
         query.setCompanyId(request.getCompanyId());
         query.setPostIds(request.getPostIds());
@@ -616,13 +642,11 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         if (location != null && !location.isBlank()) {
             andFilters.add(new JobPostFieldFilter("location", FilterOpEnum.CONTAINS, location.trim()));
         }
-        if (level != null && !level.isBlank()) {
-            andFilters.add(new JobPostFieldFilter("level", FilterOpEnum.EQUAL, level.trim()));
-        }
         if (!andFilters.isEmpty()) {
             request.setPostFieldFilter(List.of(andFilters));
         }
 
+        request.setLevel(StringUtils.trimToNull(level));
         ListDataRes<JobPostSummaryResponse> res = getJobPostPage(request);
         return new PageImpl<>(res.getList(), pageable, res.getTotal());
     }

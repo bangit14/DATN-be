@@ -18,36 +18,36 @@ public interface CvService extends IService<CV> {
 
 
 //  Tải lên một file CV mới, lưu trữ và trả về thông tin tóm tắt.
-    CvSummaryDto uploadExtractAndSaveCv(Long studentId, String cvName, MultipartFile file);
+    CvSummaryDto uploadExtractAndSaveCv(Long candidateUserId, String cvName, MultipartFile file);
 
 
 //  Tìm tất cả CV (dạng tóm tắt) của một sinh viên.
-    List<CvSummaryDto> findAllByStudentId(Long studentId);
+    List<CvSummaryDto> findAllByCandidateUserId(Long candidateUserId);
 
 
 //  Tìm thông tin chi tiết của một CV, đồng thời xác thực quyền sở hữu.
-    CvDetailDto findCvDetailById(Long cvId, Long studentId);
+    CvDetailDto findCvDetailById(Long cvId, Long candidateUserId);
 
-    CvDetailDto createOnlineCv(Long studentId, OnlineCvRequest request);
+    CvDetailDto createOnlineCv(Long candidateUserId, OnlineCvRequest request);
 
-    CvDetailDto updateOnlineCv(Long cvId, Long studentId, OnlineCvRequest request);
+    CvDetailDto updateOnlineCv(Long cvId, Long candidateUserId, OnlineCvRequest request);
 
-    CvDetailDto exportOnlineCvPdf(Long cvId, Long studentId, String htmlContent);
+    CvDetailDto exportOnlineCvPdf(Long cvId, Long candidateUserId, String htmlContent);
 
 
 //  Cập nhật tên của một CV, đồng thời xác thực quyền sở hữu.
-    CvSummaryDto updateCvName(Long cvId, Long studentId, String newCvName);
+    CvSummaryDto updateCvName(Long cvId, Long candidateUserId, String newCvName);
 
 
 //  Xóa một CV, đồng thời xác thực quyền sở hữu.
-    void deleteCv(Long cvId, Long studentId);
+    void deleteCv(Long cvId, Long candidateUserId);
 
 
 //  Đặt một CV làm CV mặc định, đồng thời xác thực quyền sở hữu.
-    void setDefaultCv(Long cvId, Long studentId);
+    void setDefaultCv(Long cvId, Long candidateUserId);
 
     /** Re-run NLP for a CV (e.g. after a FAILED status). Runs asynchronously. */
-    void reprocessCv(Long cvId, Long studentId);
+    void reprocessCv(Long cvId, Long candidateUserId);
 
 
 //  Lấy dữ liệu có cấu trúc của một CV để gửi cho matching module.

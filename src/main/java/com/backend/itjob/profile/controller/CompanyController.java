@@ -3,14 +3,19 @@ package com.backend.itjob.profile.controller;
 import com.backend.itjob.profile.dto.request.CompanyRequest;
 import com.backend.itjob.profile.dto.request.CompanyUpdateRequest;
 import com.backend.itjob.common.dto.ApiResponse;
+import com.backend.itjob.common.storage.S3FileStorageService;
 import com.backend.itjob.profile.dto.response.CompanyResponse;
 import com.backend.itjob.profile.enums.SuccessCode;
 import com.backend.itjob.profile.service.CompanyService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 import java.util.List;
 
@@ -20,6 +25,7 @@ import java.util.List;
 public class CompanyController {
 
     private final CompanyService companyService;
+    private final S3FileStorageService s3FileStorageService;
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<CompanyResponse>> getCompany(
@@ -59,6 +65,28 @@ public class CompanyController {
     ) {
         Long userId = Long.valueOf(userIdHeader);
         CompanyResponse response = companyService.updateByUser(userId, request);
+        return ResponseEntity
+                .status(SuccessCode.COMPANY_INFO_UPDATED.getStatus())
+                .body(ApiResponse.success(
+                        SuccessCode.COMPANY_INFO_UPDATED.getCode(),
+                        SuccessCode.COMPANY_INFO_UPDATED.getMessage(),
+                        response
+                ));
+    }
+
+    // Employer tự tải logo cho công ty của mình (ảnh, tối đa 5 MB — kiểm tra trong storage)
+    @PostMapping("/upload-logo")
+    @PreAuthorize("hasRole('EMPLOYER')")
+    public ResponseEntity<ApiResponse<CompanyResponse>> uploadLogo(
+            @AuthenticationPrincipal String userIdHeader,
+            @RequestParam("file") MultipartFile file
+    ) throws IOException {
+        if (file == null || file.isEmpty() || file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+            throw new IllegalArgumentException("Company logo must be an image");
+        }
+        String logoKey = s3FileStorageService.storeAvatarKey(file);
+        CompanyResponse response = companyService.updateByUser(Long.valueOf(userIdHeader),
+                CompanyUpdateRequest.builder().logoUrl(logoKey).build());
         return ResponseEntity
                 .status(SuccessCode.COMPANY_INFO_UPDATED.getStatus())
                 .body(ApiResponse.success(

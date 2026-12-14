@@ -15,10 +15,10 @@ public class ApplicationResponse {
     private String jobTitle;
     private String companyName;
 
-    private Long studentId;
-    private String studentName;
-    private String studentAvatar;
-    private String studentHeadline;
+    private Long candidateUserId;
+    private String candidateName;
+    private String candidateAvatar;
+    private String candidateHeadline;
 
     private Long cvId;
     private String cvUrl;

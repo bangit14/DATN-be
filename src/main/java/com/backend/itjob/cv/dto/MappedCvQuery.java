@@ -14,10 +14,16 @@ public class MappedCvQuery extends BasePageQuery {
     private boolean haveFilter;
     private List<GroupMappedCvFieldFilter> filters;
     private String keyword;
-    private Long studentId;
+    private Long candidateUserId;
     private Boolean isDefault;
     private String nlpStatus;
     private String educationLevel;
+
+    /** Skill name or word in the CV / profile skills. */
+    private String skill;
+
+    /** Part of the candidate's address, e.g. a city. */
+    private String location;
     private Double yearsTotalMin;
     private Double yearsTotalMax;
     private List<Long> cvIds;

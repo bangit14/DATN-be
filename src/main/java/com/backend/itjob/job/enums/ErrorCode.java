@@ -22,6 +22,8 @@ public enum ErrorCode {
     POST_ALREADY_HIDDEN("JOB_004", "This internship post already hidden", HttpStatus.BAD_REQUEST),
     HIDE_POST_DENIED("JOB_005", "You are not allowed to modify this post", HttpStatus.FORBIDDEN),
     INVALID_POST_STATUS("JOB_006", "Internship post status is not valid for this action", HttpStatus.BAD_REQUEST),
+    INVALID_SALARY_RANGE("JOB_020", "Mức lương tối đa phải lớn hơn hoặc bằng mức lương tối thiểu", HttpStatus.BAD_REQUEST),
+    POST_REMOVED_BY_ADMIN("JOB_021", "Tin đã bị quản trị viên gỡ, không thể tự hiện lại", HttpStatus.BAD_REQUEST),
     INVALID_JD_FILE("JOB_007", "JD file must be a non-empty .pdf, .docx or .txt", HttpStatus.BAD_REQUEST),
 
     EMPLOYER_HAS_NO_COMPANY("EMP_005", "Employer has not joined any company yet", HttpStatus.BAD_REQUEST),

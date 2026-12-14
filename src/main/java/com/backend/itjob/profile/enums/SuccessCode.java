@@ -12,7 +12,6 @@ public enum SuccessCode {
     PROFILE_UPDATED("CAN_002", "Candidate profile updated successfully", HttpStatus.OK),
     PROFILE_VISIBILITY_UPDATED("CAN_003", "Candidate visibility updated successfully", HttpStatus.OK),
     CANDIDATE_PROFILE_AUTO_CREATED("CAN_004", "Candidate profile auto-created successfully", HttpStatus.CREATED),
-    STUDENT_PROFILE_AUTO_CREATED("CAN_004", "Candidate profile auto-created successfully", HttpStatus.CREATED),
 
     EDUCATION_CREATED("EDU_001", "Education created successfully", HttpStatus.CREATED),
     EDUCATION_UPDATED("EDU_002", "Education updated successfully", HttpStatus.OK),
@@ -44,10 +43,6 @@ public enum SuccessCode {
     CANDIDATE_SKILL_FETCHED("CSK_003", "Candidate skill list fetched", HttpStatus.OK),
     CANDIDATE_SKILL_DELETED("CSK_004", "Candidate skill deleted successfully", HttpStatus.NO_CONTENT),
 
-    STUDENT_SKILL_CREATED("CSK_001", "Candidate skill created successfully", HttpStatus.CREATED),
-    STUDENT_SKILL_UPDATED("CSK_002", "Candidate skill updated successfully", HttpStatus.OK),
-    STUDENT_SKILL_FETCHED("CSK_003", "Candidate skill list fetched", HttpStatus.OK),
-    STUDENT_SKILL_DELETED("CSK_004", "Candidate skill deleted successfully", HttpStatus.NO_CONTENT),
 
     EMPLOYER_INFO_CREATED("EMP_001", "Employer profile created successfully", HttpStatus.CREATED),
     EMPLOYER_INFO_UPDATED("EMP_002", "Employer profile updated successfully", HttpStatus.OK),

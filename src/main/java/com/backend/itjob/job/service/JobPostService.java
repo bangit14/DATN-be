@@ -31,7 +31,8 @@ public interface JobPostService extends IService<JobPost> {
 
     JobPostResponse approvePost(Long postId, Long adminId);
 
-    void rejectPost(Long postId);
+    /** Admin takes a post down (REJECTED) with a reason; only an admin can put it back (approvePost). */
+    void rejectPost(Long postId, String reason);
 
     List<JobPostSummaryResponse> getPendingPosts();
 

@@ -30,10 +30,10 @@ public class CandidateSkillController {
         CandidateSkillResponse response = candidateSkillService.create(userId, request);
 
         return ResponseEntity
-                .status(SuccessCode.STUDENT_SKILL_CREATED.getStatus())
+                .status(SuccessCode.CANDIDATE_SKILL_CREATED.getStatus())
                 .body(ApiResponse.success(
-                        SuccessCode.STUDENT_SKILL_CREATED.getCode(),
-                        SuccessCode.STUDENT_SKILL_CREATED.getMessage(),
+                        SuccessCode.CANDIDATE_SKILL_CREATED.getCode(),
+                        SuccessCode.CANDIDATE_SKILL_CREATED.getMessage(),
                         response
                 ));
     }
@@ -48,10 +48,10 @@ public class CandidateSkillController {
         CandidateSkillResponse response = candidateSkillService.update(userId, candidateSkillId, request);
 
         return ResponseEntity
-                .status(SuccessCode.STUDENT_SKILL_UPDATED.getStatus())
+                .status(SuccessCode.CANDIDATE_SKILL_UPDATED.getStatus())
                 .body(ApiResponse.success(
-                        SuccessCode.STUDENT_SKILL_UPDATED.getCode(),
-                        SuccessCode.STUDENT_SKILL_UPDATED.getMessage(),
+                        SuccessCode.CANDIDATE_SKILL_UPDATED.getCode(),
+                        SuccessCode.CANDIDATE_SKILL_UPDATED.getMessage(),
                         response
                 ));
     }
@@ -64,10 +64,10 @@ public class CandidateSkillController {
         List<CandidateSkillResponse> skills = candidateSkillService.getAllByCandidate(userId);
 
         return ResponseEntity
-                .status(SuccessCode.STUDENT_SKILL_FETCHED.getStatus())
+                .status(SuccessCode.CANDIDATE_SKILL_FETCHED.getStatus())
                 .body(ApiResponse.success(
-                        SuccessCode.STUDENT_SKILL_FETCHED.getCode(),
-                        SuccessCode.STUDENT_SKILL_FETCHED.getMessage(),
+                        SuccessCode.CANDIDATE_SKILL_FETCHED.getCode(),
+                        SuccessCode.CANDIDATE_SKILL_FETCHED.getMessage(),
                         skills
                 ));
     }
@@ -81,10 +81,10 @@ public class CandidateSkillController {
         candidateSkillService.delete(userId, candidateSkillId);
 
         return ResponseEntity
-                .status(SuccessCode.STUDENT_SKILL_DELETED.getStatus())
+                .status(SuccessCode.CANDIDATE_SKILL_DELETED.getStatus())
                 .body(ApiResponse.success(
-                        SuccessCode.STUDENT_SKILL_DELETED.getCode(),
-                        SuccessCode.STUDENT_SKILL_DELETED.getMessage(),
+                        SuccessCode.CANDIDATE_SKILL_DELETED.getCode(),
+                        SuccessCode.CANDIDATE_SKILL_DELETED.getMessage(),
                         null
                 ));
     }

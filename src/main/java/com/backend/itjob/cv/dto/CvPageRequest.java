@@ -34,9 +34,9 @@ public class CvPageRequest extends BasePageQuery {
     private String keyword;
 
     /**
-     * Filter by student / candidate ID
+     * Filter by candidate user ID
      */
-    private Long studentId;
+    private Long candidateUserId;
 
     /**
      * Filter by isDefault status
@@ -52,6 +52,12 @@ public class CvPageRequest extends BasePageQuery {
      * Filter by candidate education level
      */
     private String educationLevel;
+
+    /** Skill name or word in the CV / profile skills. */
+    private String skill;
+
+    /** Part of the candidate's address, e.g. a city. */
+    private String location;
 
     /**
      * Filter by min years of total experience
