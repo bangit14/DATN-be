@@ -23,7 +23,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
                 "com.backend.itjob.cv.mapper.db",
                 "com.backend.itjob.matching.mapper.db",
                 "com.backend.itjob.job.mapper.db",
-                "com.backend.itjob.application.mapper.db"
+                "com.backend.itjob.application.mapper.db",
+                "com.backend.itjob.common.notification.mapper.db"
         },
         nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class
 )

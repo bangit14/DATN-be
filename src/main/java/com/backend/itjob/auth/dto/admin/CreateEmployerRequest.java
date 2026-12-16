@@ -1,5 +1,6 @@
 package com.backend.itjob.auth.dto.admin;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -26,8 +27,10 @@ public class CreateEmployerRequest {
 
     private String phone;
 
-    @NotBlank(message = "Tên công ty không được để trống")
-    @Size(min = 2, max = 150, message = "Tên công ty từ 2 đến 150 ký tự")
+    /** Existing company to join; when set, the company* fields below are ignored. */
+    private Long companyId;
+
+    @Size(max = 150, message = "Tên công ty từ 2 đến 150 ký tự")
     private String companyName;
     private String companyTaxCode;
 
@@ -37,4 +40,9 @@ public class CreateEmployerRequest {
     private String companyWebsiteUrl;
     private String companyAddress;
     private String companySize;
+
+    @AssertTrue(message = "Vui lòng chọn công ty có sẵn hoặc nhập tên công ty mới (từ 2 đến 150 ký tự)")
+    public boolean isCompanyProvided() {
+        return companyId != null || (companyName != null && companyName.trim().length() >= 2);
+    }
 }

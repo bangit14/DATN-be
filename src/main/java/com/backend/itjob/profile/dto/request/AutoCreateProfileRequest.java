@@ -16,6 +16,7 @@ public class AutoCreateProfileRequest {
     private String phone;
     private String position;
 
+    private Long companyId; // join this company instead of creating one
     private String companyName;
     private String companyTaxCode;
     private String companyIndustry;

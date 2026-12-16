@@ -7,10 +7,12 @@ import com.backend.itjob.cv.dto.CvSummaryDto;
 import com.backend.itjob.cv.dto.EmployerCvResponse;
 import com.backend.itjob.cv.dto.OnlineCvPdfRequest;
 import com.backend.itjob.cv.dto.OnlineCvRequest;
+import com.backend.itjob.cv.dto.TalentPoolMatchResponse;
 import com.backend.itjob.cv.dto.UpdateCvNameRequest;
 import com.backend.itjob.cv.dto.response.ListDataRes;
 import com.backend.itjob.cv.service.CvPdfExportService;
 import com.backend.itjob.cv.service.CvService;
+import com.backend.itjob.cv.service.TalentPoolMatchingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -31,6 +33,7 @@ public class CvController {
 
     private final CvService cvService;
     private final CvPdfExportService cvPdfExportService;
+    private final TalentPoolMatchingService talentPoolMatchingService;
 
     @PostMapping("/online")
     @PreAuthorize("hasRole('CANDIDATE')")
@@ -181,5 +184,31 @@ public class CvController {
         }
         ListDataRes<EmployerCvResponse> response = cvService.filterCvsForEmployer(request);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/employer/talent-pool/matched")
+    @PreAuthorize("hasAnyRole('EMPLOYER', 'ADMIN')")
+    public ResponseEntity<TalentPoolMatchResponse> getMatchedTalentPool(
+            @RequestParam(value = "jobPostId", required = false) Long jobPostId,
+            @RequestParam(value = "minLevel", defaultValue = "1") int minLevel,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "skill", required = false) String skill,
+            @RequestParam(value = "location", required = false) String location,
+            @AuthenticationPrincipal String employerUserId
+    ) {
+        TalentPoolMatchResponse response = talentPoolMatchingService.getMatchedTalentPool(
+                Long.valueOf(employerUserId), jobPostId, minLevel, keyword, skill, location
+        );
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/employer/talent-pool/refresh")
+    @PreAuthorize("hasAnyRole('EMPLOYER', 'ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> refreshTalentPoolMatches(
+            @RequestParam(value = "jobPostId", required = false) Long jobPostId,
+            @AuthenticationPrincipal String employerUserId
+    ) {
+        boolean started = talentPoolMatchingService.refreshJobMatches(Long.valueOf(employerUserId), jobPostId);
+        return ResponseEntity.accepted().body(java.util.Map.of("started", started));
     }
 }

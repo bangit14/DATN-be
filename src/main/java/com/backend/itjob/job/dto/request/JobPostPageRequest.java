@@ -53,6 +53,19 @@ public class JobPostPageRequest extends BasePageQuery {
      */
     private List<Long> postIds;
 
+    /**
+     * Filter by salary range (VND) or negotiable flag
+     */
+    private Long minSalary;
+    private Long maxSalary;
+    private Boolean salaryNegotiable;
+
+    /**
+     * Filter by industry ID or category keyword
+     */
+    private Long industryId;
+    private String industry;
+
     public void addAndFilter(JobPostFieldFilter filter) {
         if (filter == null) return;
         if (this.postFieldFilter == null) {

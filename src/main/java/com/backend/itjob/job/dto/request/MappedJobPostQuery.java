@@ -18,6 +18,11 @@ public class MappedJobPostQuery extends BasePageQuery {
     private Long skillId;
     private Long companyId;
     private List<Long> postIds;
+    private Long minSalary;
+    private Long maxSalary;
+    private Boolean salaryNegotiable;
+    private Long industryId;
+    private String industry;
     private boolean hasExplicitStatus;
     private String sortBy;
     private String sortDirection;

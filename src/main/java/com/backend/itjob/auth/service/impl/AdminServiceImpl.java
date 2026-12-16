@@ -168,7 +168,7 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         if (user.getRole() == Role.ADMIN) {
             throw new AppException(ErrorCode.CANNOT_ACTION_ON_ADMIN);
         }
-        // An employer is created with its company (createEmployer) and stays bound to it.
+        // An employer is created in a company, new or existing (createEmployer), and stays bound to it.
         if (user.getRole() == Role.EMPLOYER || req.getRole() == Role.EMPLOYER) {
             throw new AppException(ErrorCode.EMPLOYER_ROLE_LOCKED);
         }
@@ -221,6 +221,7 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
                 .fullName(req.getFullName())
                 .email(user.getEmail())
                 .phone(req.getPhone())
+                .companyId(req.getCompanyId())
                 .companyName(req.getCompanyName())
                 .companyTaxCode(req.getCompanyTaxCode())
                 .companyIndustry(req.getCompanyIndustry())
@@ -233,6 +234,8 @@ public class AdminServiceImpl extends ServiceImpl<UserAccountMapper, UserAccount
         try {
             employerService.autoCreateProfile(profileRequest);
             log.info("Ensured employer profile for userId={}", user.getId());
+        } catch (com.backend.itjob.profile.exception.AppException ex) {
+            throw ex; // company not found / name taken: the admin must see which one
         } catch (Exception ex) {
             log.error("Could not create employer profile for userId={}: {}", user.getId(), ex.getMessage(), ex);
             throw new AppException(ErrorCode.PROFILE_CREATION_FAILED,

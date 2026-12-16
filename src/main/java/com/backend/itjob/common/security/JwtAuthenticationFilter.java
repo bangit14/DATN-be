@@ -41,16 +41,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/auth/reset-password",
 
             // Job public
-            "/GET:/api/jobs/detail", "/GET:/api/jobs/search", "/GET:/api/jobs/industries",
+            "/GET:/api/jobs/detail", "/GET:/api/jobs/search", "/GET:/api/jobs/industries", "/GET:/api/jobs/filter-options",
             "/POST:/api/jobs/getJobPostPage", "/POST:/api/jobs/filter", "/POST:/api/jobs/search",
-            "/GET:/api/job-posts/detail", "/GET:/api/job-posts/search",
+            "/GET:/api/job-posts/detail", "/GET:/api/job-posts/search", "/GET:/api/job-posts/industries", "/GET:/api/job-posts/filter-options",
             "/POST:/api/job-posts/getJobPostPage", "/POST:/api/job-posts/filter", "/POST:/api/job-posts/search",
-            "/GET:/api/internship-post/detail", "/GET:/api/internship-post/search",
+            "/GET:/api/internship-post/detail", "/GET:/api/internship-post/search", "/GET:/api/internship-post/industries", "/GET:/api/internship-post/filter-options",
             "/POST:/api/internship-post/getJobPostPage", "/POST:/api/internship-post/filter", "/POST:/api/internship-post/search",
 
-            // Company public
+            // Company & public profile
             "/GET:/api/profile/companies",
+            "/GET:/api/profile/companies/",
             "/GET:/api/profile/companies/{companyId:\\d+}",
+            "/GET:/api/profile/candidates/{userId:\\d+}",
 
             // Skill public
             "/GET:/api/skill/v1/categories",
@@ -86,12 +88,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         boolean hasBearer = authHeader != null && authHeader.startsWith("Bearer ");
 
         if (isWhitelisted(path, method)) {
-            if (!hasBearer) {
-                chain.doFilter(request, response);
-                return;
-            }
-            if (!authenticateFromToken(authHeader.substring(7), request, response)) {
-                return;
+            if (hasBearer) {
+                // Public endpoints must remain accessible even if the client sends a stale/expired token
+                tryAuthenticateQuietly(authHeader.substring(7), request);
             }
             chain.doFilter(request, response);
             return;
@@ -106,6 +105,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private void tryAuthenticateQuietly(String token, HttpServletRequest request) {
+        if (!jwtService.isTokenValid(token)) {
+            SecurityContextHolder.clearContext();
+            return;
+        }
+        try {
+            Long userId = jwtService.extractUserId(token);
+            String role = jwtService.extractRole(token);
+
+            List<GrantedAuthority> authorities = new ArrayList<>();
+            if (role != null && !role.isBlank()) {
+                String clean = role.trim();
+                String baseRole = clean.startsWith("ROLE_") ? clean.substring(5) : clean;
+                authorities.add(new SimpleGrantedAuthority("ROLE_" + baseRole));
+                authorities.add(new SimpleGrantedAuthority(baseRole));
+            }
+
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(userId.toString(), null, authorities);
+            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (Exception e) {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     private boolean authenticateFromToken(String token, HttpServletRequest request, HttpServletResponse response) throws IOException {

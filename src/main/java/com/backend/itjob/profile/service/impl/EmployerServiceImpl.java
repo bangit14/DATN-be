@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -39,27 +38,6 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
         if (employer != null && employer.getCompanyId() != null) {
             employer.setCompany(companyDbMapper.selectById(employer.getCompanyId()));
         }
-    }
-
-    private void populateCompanies(List<Employer> employers) {
-        if (employers == null || employers.isEmpty()) return;
-        List<Long> companyIds = employers.stream()
-                .map(Employer::getCompanyId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        if (companyIds.isEmpty()) return;
-
-        List<Company> companies = companyDbMapper.selectBatchIds(companyIds);
-        if (companies == null) return;
-        Map<Long, Company> companyMap = companies.stream()
-                .collect(Collectors.toMap(Company::getId, c -> c, (a, b) -> a));
-
-        employers.forEach(e -> {
-            if (e.getCompanyId() != null) {
-                e.setCompany(companyMap.get(e.getCompanyId()));
-            }
-        });
     }
 
     @Override
@@ -98,25 +76,6 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
 
         populateCompany(employer);
         return employerMapper.toResponse(employer);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    @PreAuthorize("hasRole('EMPLOYER')")
-    public List<EmployerResponse> getAllByCompany(Long callerUserId, Long companyId) {
-        Objects.requireNonNull(companyId, "companyId must not be null");
-
-        List<Employer> members = employerDbMapper.selectList(
-                new LambdaQueryWrapper<Employer>().eq(Employer::getCompanyId, companyId)
-        );
-        if (members == null || members.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        populateCompanies(members);
-        return members.stream()
-                .map(employerMapper::toResponse)
-                .collect(Collectors.toList());
     }
 
     @Override
@@ -198,8 +157,14 @@ public class EmployerServiceImpl extends BaseService<EmployerDbMapper, Employer>
         profile.setCreatedAt(Instant.now());
         profile.setUpdatedAt(Instant.now());
 
-        // employers.company_id is NOT NULL: create the company first, then insert the employer once.
-        if (request != null && request.getCompanyName() != null && !request.getCompanyName().isBlank()) {
+        // employers.company_id is NOT NULL: find or create the company first, then insert the employer once.
+        if (request != null && request.getCompanyId() != null) {
+            if (companyDbMapper.selectById(request.getCompanyId()) == null) {
+                throw new AppException(ErrorCode.COMPANY_NOT_FOUND);
+            }
+            profile.setCompanyId(request.getCompanyId());
+            log.info("Linked employer userId={} to existing company id={}", userId, request.getCompanyId());
+        } else if (request != null && request.getCompanyName() != null && !request.getCompanyName().isBlank()) {
             String companyName = request.getCompanyName().trim();
             boolean companyExists = companyDbMapper.exists(
                     new LambdaQueryWrapper<Company>().eq(Company::getName, companyName)

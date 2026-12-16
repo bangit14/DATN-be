@@ -15,9 +15,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /** Scores one application (CV vs job description) with POST /score and stores the result. Throws on any failure so the worker can retry. */
 @Service
@@ -77,13 +80,65 @@ public class ApplicationMatcher {
                 .eq(Application::getCvId, app.getCvId()));
     }
 
-    /** Summary plus one line per gap: what the employer reads on the candidate card. */
+    /** Summary, gaps and per-requirement breakdown (weight, coverage, CV evidence): what the employer reads on the candidate card. */
     public static String explain(AiMatchClient.Explanation e) {
         if (e == null) {
             return null;
         }
-        Stream<String> gaps = e.gaps() == null ? Stream.empty() : e.gaps().stream().filter(StringUtils::isNotBlank).map(g -> "- " + g);
-        String text = Stream.concat(Stream.ofNullable(StringUtils.trimToNull(e.summary())), gaps).collect(Collectors.joining("\n"));
+        List<String> lines = new ArrayList<>();
+        String summary = StringUtils.trimToNull(e.summary());
+        if (summary != null) {
+            lines.add(summary);
+        }
+        if (e.gaps() != null && (summary == null || !summary.contains("Ngoài ra "))) {
+            for (String g : e.gaps()) {
+                if (StringUtils.isNotBlank(g)) {
+                    lines.add("- " + g.strip());
+                }
+            }
+        }
+        if (e.requirements() != null && !e.requirements().isEmpty()) {
+            List<AiMatchClient.RequirementMatch> sorted = e.requirements().stream()
+                    .filter(r -> r != null && StringUtils.isNotBlank(r.requirement()))
+                    .sorted(Comparator.comparingDouble((AiMatchClient.RequirementMatch r) -> r.weight() != null ? r.weight() : 0.0).reversed())
+                    .toList();
+            if (!sorted.isEmpty()) {
+                List<AiMatchClient.RequirementMatch> top = new ArrayList<>();
+                double cumWeight = 0.0;
+                for (AiMatchClient.RequirementMatch r : sorted) {
+                    top.add(r);
+                    cumWeight += r.weight() != null ? r.weight() : 0.0;
+                    if (cumWeight >= 0.90 || top.size() >= 8) {
+                        break;
+                    }
+                }
+                int pctTotal = (int) Math.min(100, Math.round(cumWeight * 100));
+                if (!lines.isEmpty()) {
+                    lines.add("");
+                }
+                lines.add("Các yêu cầu mô hình dựa vào nhiều nhất (" + pctTotal + "% trọng số):");
+                for (AiMatchClient.RequirementMatch r : top) {
+                    boolean met = Boolean.TRUE.equals(r.met());
+                    boolean req = !Boolean.FALSE.equals(r.required());
+                    int wPct = (int) Math.round((r.weight() != null ? r.weight() : 0.0) * 100);
+                    String head = (met ? "✔ Đã đáp ứng " : "✘ Chưa đáp ứng ")
+                            + (req ? "[Bắt buộc] " : "[Ưu tiên] ")
+                            + r.requirement().strip()
+                            + " (trọng số " + wPct + "%)";
+                    lines.add(head);
+                    if (StringUtils.isNotBlank(r.evidence())) {
+                        String cov = String.format(Locale.US, "%.2f", r.coverage() != null ? r.coverage() : 0.0);
+                        lines.add("  ← CV: \"" + r.evidence().strip() + "\" (độ phủ " + cov + ")");
+                    }
+                }
+                int rest = sorted.size() - top.size();
+                if (rest > 0) {
+                    int restPct = Math.max(0, 100 - pctTotal);
+                    lines.add("… " + rest + " yêu cầu còn lại chiếm " + restPct + "% trọng số.");
+                }
+            }
+        }
+        String text = String.join("\n", lines).strip();
         return text.isEmpty() ? null : text;
     }
 

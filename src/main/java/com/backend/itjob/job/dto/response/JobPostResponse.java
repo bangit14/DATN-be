@@ -35,6 +35,8 @@ public class JobPostResponse {
     private LocalDate deadline;
     private WorkMode workMode;
     private PostStatus status;
+    private int viewCount;
+    private int applicationCount;
 
     private Long companyId;
     private Long postedBy;

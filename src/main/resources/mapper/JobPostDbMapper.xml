@@ -37,6 +37,31 @@
                 #{postId}
             </foreach>
         </if>
+        <if test="query.industryId != null">
+            and t0.industry_id = #{query.industryId}
+        </if>
+        <if test="query.industry != null and query.industry.trim() != ''">
+            and (
+                t0.industry_id in (select i.id from industries i where lower(i.name) like lower(concat('%', #{query.industry}, '%')))
+                or lower(t0.title) like lower(concat('%', #{query.industry}, '%'))
+                or lower(coalesce(t0.position, '')) like lower(concat('%', #{query.industry}, '%'))
+            )
+        </if>
+        <if test="query.salaryNegotiable != null and query.salaryNegotiable">
+            and t0.salary_negotiable = true
+        </if>
+        <if test="query.minSalary != null">
+            and (
+                (t0.max_salary is not null and t0.max_salary &gt;= #{query.minSalary})
+                or (t0.max_salary is null and t0.min_salary is not null and t0.min_salary &gt;= #{query.minSalary})
+            )
+        </if>
+        <if test="query.maxSalary != null">
+            and (
+                (t0.min_salary is not null and t0.min_salary &lt;= #{query.maxSalary})
+                or (t0.min_salary is null and t0.max_salary is not null and t0.max_salary &lt;= #{query.maxSalary})
+            )
+        </if>
         <if test="query.haveFilter">
             and (
             <foreach collection="query.filters" item="items" index="index" separator=" or ">

@@ -61,7 +61,9 @@ public class MatchJobWorker {
     @PreDestroy
     void stop() {
         running = false;
-        pool.shutdown();
+        if (pool != null) {
+            pool.shutdown();
+        }
     }
 
     private void loop(String consumer) {

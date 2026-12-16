@@ -20,6 +20,8 @@ public class JobPostSummaryResponse {
     private String description;
     private WorkMode workMode;
     private PostStatus status;
+    private int viewCount;
+    private int applicationCount;
     private String removedReason;
     private BigDecimal minSalary;
     private BigDecimal maxSalary;
@@ -27,5 +29,7 @@ public class JobPostSummaryResponse {
     private String currency;
     private Instant expiredAt;
     private Instant createdAt;
+    private Long companyId;
     private String companyName;
+    private String companyLogo;
 }

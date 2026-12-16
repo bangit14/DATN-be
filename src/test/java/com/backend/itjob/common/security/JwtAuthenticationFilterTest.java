@@ -93,7 +93,7 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void publicEndpointWithInvalidTokenReturns401() throws Exception {
+    void publicEndpointWithInvalidTokenContinuesAsAnonymous() throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/jobs/detail");
         req.addHeader(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token");
         MockHttpServletResponse res = new MockHttpServletResponse();
@@ -102,7 +102,23 @@ class JwtAuthenticationFilterTest {
 
         filter.doFilter(req, res, chain);
 
-        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, res.getStatus());
-        assertFalse(called[0]);
+        assertEquals(HttpServletResponse.SC_OK, res.getStatus());
+        assertTrue(called[0]);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void publicFilterOptionsAndCompanyAllowedWithoutToken() throws Exception {
+        for (String uri : new String[]{"/api/jobs/filter-options", "/api/profile/companies", "/api/profile/companies/1"}) {
+            MockHttpServletRequest req = new MockHttpServletRequest("GET", uri);
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            final boolean[] called = {false};
+            FilterChain chain = (r, s) -> called[0] = true;
+
+            filter.doFilter(req, res, chain);
+
+            assertTrue(called[0], "Expected public access for " + uri);
+            assertEquals(HttpServletResponse.SC_OK, res.getStatus());
+        }
     }
 }

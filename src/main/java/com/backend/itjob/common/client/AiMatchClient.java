@@ -33,6 +33,15 @@ public interface AiMatchClient {
                          @JsonProperty("model_version") String modelVersion) {
     }
 
-    record Explanation(String summary, List<String> gaps) {
+    record RequirementMatch(String requirement,
+                            String type,
+                            Boolean required,
+                            Double weight,
+                            Double coverage,
+                            Boolean met,
+                            String evidence) {
+    }
+
+    record Explanation(String summary, List<RequirementMatch> requirements, List<String> gaps) {
     }
 }

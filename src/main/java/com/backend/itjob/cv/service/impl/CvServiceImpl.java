@@ -163,6 +163,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         cv.setCreatedAt(OffsetDateTime.now());
         cv.setUpdatedAt(OffsetDateTime.now());
         cvDbMapper.insert(cv);
+        eventPublisher.publishEvent(new CvUploadedEvent(cv.getId(), cv.getContentJson()));
         return mapToCvDetailDto(cv);
     }
 
@@ -175,6 +176,7 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
         cv.setContentJson(request.getContentJson());
         cv.setUpdatedAt(OffsetDateTime.now());
         cvDbMapper.updateById(cv);
+        eventPublisher.publishEvent(new CvUploadedEvent(cv.getId(), cv.getContentJson()));
         return mapToCvDetailDto(cv);
     }
 

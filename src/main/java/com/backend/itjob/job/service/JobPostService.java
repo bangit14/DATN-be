@@ -4,6 +4,7 @@ import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.dto.request.JobPostPageRequest;
 import com.backend.itjob.job.dto.request.JobPostRequest;
 import com.backend.itjob.job.dto.request.JobPostUpdateRequest;
+import com.backend.itjob.job.dto.response.JobFilterOptionsResponse;
 import com.backend.itjob.job.dto.response.JobPostResponse;
 import com.backend.itjob.job.dto.response.JobPostSummaryResponse;
 import com.backend.itjob.job.dto.response.ListDataRes;
@@ -28,6 +29,19 @@ public interface JobPostService extends IService<JobPost> {
     ListDataRes<JobPostSummaryResponse> getJobPostPage(JobPostPageRequest request);
 
     Page<JobPostSummaryResponse> searchPosts(String keyword, String workMode, Long skillId, Long companyId, String location, String level, Pageable pageable);
+
+    default Page<JobPostSummaryResponse> searchPosts(
+            String keyword, String workMode, Long skillId, Long companyId,
+            String location, String level,
+            Long minSalary, Long maxSalary, Boolean salaryNegotiable, String industry, Long industryId,
+            Pageable pageable
+    ) {
+        return searchPosts(keyword, workMode, skillId, companyId, location, level, pageable);
+    }
+
+    default JobFilterOptionsResponse getFilterOptions() {
+        return JobFilterOptionsResponse.builder().build();
+    }
 
     JobPostResponse approvePost(Long postId, Long adminId);
 

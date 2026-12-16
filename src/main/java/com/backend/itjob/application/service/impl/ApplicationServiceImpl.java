@@ -1,6 +1,10 @@
 package com.backend.itjob.application.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.backend.itjob.auth.entity.UserAccount;
+import com.backend.itjob.auth.mapper.db.UserAccountMapper;
+import com.backend.itjob.common.notification.entity.Notification;
+import com.backend.itjob.common.notification.mapper.db.NotificationDbMapper;
 import com.backend.itjob.common.storage.S3FileStorageService;
 import com.backend.itjob.cv.dto.CvDetailDto;
 import com.backend.itjob.cv.entity.CV;
@@ -10,7 +14,13 @@ import com.backend.itjob.job.dto.response.JobPostResponse;
 import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.service.JobPostService;
 import com.backend.itjob.profile.dto.response.candidate.CandidateResponse;
+import com.backend.itjob.profile.dto.response.candidate.skill.CandidateSkillResponse;
+import com.backend.itjob.profile.entity.Company;
+import com.backend.itjob.profile.entity.Education;
+import com.backend.itjob.profile.mapper.db.CompanyDbMapper;
+import com.backend.itjob.profile.mapper.db.EducationDbMapper;
 import com.backend.itjob.profile.service.CandidateService;
+import com.backend.itjob.profile.service.CandidateSkillService;
 import com.backend.itjob.application.dto.request.ApplyRequest;
 import com.backend.itjob.application.dto.response.ApplicationResponse;
 import com.backend.itjob.application.dto.response.EmployerDashboardStatsDto;
@@ -38,11 +48,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.StringUtils;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
@@ -61,6 +76,11 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
     private final S3FileStorageService s3FileStorageService;
     private final JobPostService jobPostService;
     private final CandidateService candidateService;
+    private final CandidateSkillService candidateSkillService;
+    private final EducationDbMapper educationDbMapper;
+    private final UserAccountMapper userAccountMapper;
+    private final CompanyDbMapper companyDbMapper;
+    private final NotificationDbMapper notificationDbMapper;
     private final ApplicationStatusHistoryDbMapper statusHistoryMapper;
     private final JobPostDbMapper jobPostMapper;
     private final MatchJobProducer matchJobProducer;
@@ -193,8 +213,20 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
         app.setMatchStatus(ApplicationMatcher.PENDING);
         matchJobProducer.enqueueAfterCommit(app.getId());
 
+        String companyName = resolveCompanyName(jobData.getCompanyId());
+        pushNotification(candidateUserId, "APPLICATION_SUBMITTED",
+                "Đã gửi hồ sơ ứng tuyển",
+                "Đơn ứng tuyển vị trí " + jobData.getTitle() + " tại " + companyName + " đã được ghi nhận.",
+                app.getJobPostId());
+        if (jobData.getPostedBy() != null) {
+            pushNotification(jobData.getPostedBy(), "NEW_APPLICATION",
+                    "Có hồ sơ ứng tuyển mới",
+                    "Tin tuyển dụng \"" + jobData.getTitle() + "\" vừa nhận được một hồ sơ ứng tuyển mới.",
+                    app.getJobPostId());
+        }
+
         // 6. Build Response
-        return mapToResponse(app, jobData.getTitle(), null);
+        return mapToResponse(app, jobData.getTitle(), companyName);
     }
 
     @Override
@@ -211,6 +243,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
         }
 
         // AUTO-VIEWED LOGIC: Chuyển status sang VIEWED nếu đang là SUBMITTED
+        boolean transitionedToViewed = false;
         if (app.getStatus() == ApplicationStatus.SUBMITTED) {
             Instant viewedNow = Instant.now();
             app.setStatus(ApplicationStatus.VIEWED);
@@ -225,50 +258,23 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                     .note("Viewed by employer")
                     .changedAt(viewedNow)
                     .build());
+            transitionedToViewed = true;
         }
 
-        // Fetch data enrichment (Candidate Profile & Job Title)
-        String candidateName = "Unknown";
-        String candidateAvatar = null;
-        String jobTitle = "Unknown Job";
+        JobPost jobPost = jobPostMapper.selectById(app.getJobPostId());
+        String jobTitle = jobPost != null ? jobPost.getTitle() : "Unknown Job";
+        String companyName = resolveCompanyName(app.getCompanyId() != null ? app.getCompanyId() : (jobPost != null ? jobPost.getCompanyId() : null));
 
-        // Lấy thông tin ứng viên
-        try {
-            String fullName = candidateService.getFullNameByUserId(app.getCandidateUserId());
-            if (fullName != null) {
-                candidateName = fullName;
-            }
-        } catch (Exception e) {
-            log.warn("Could not fetch candidate name for app {}: {}", applicationId, e.getMessage());
+        if (transitionedToViewed) {
+            pushNotification(app.getCandidateUserId(), "APPLICATION_VIEWED",
+                    "Nhà tuyển dụng đã xem CV của bạn",
+                    companyName + " vừa xem hồ sơ ứng tuyển của bạn cho vị trí " + jobTitle + ".",
+                    app.getJobPostId());
         }
 
-        // Lấy thông tin Job (để hiển thị title)
-        try {
-            JobPostResponse jobRes = jobPostService.getPostDetail(app.getJobPostId());
-            if (jobRes != null) {
-                jobTitle = jobRes.getTitle();
-            }
-        } catch (Exception ignored) {
-        }
-
-        String cvUrl = s3FileStorageService.presignedUrl(app.getCvFileKeySnapshot());
-        if (cvUrl == null) {
-            try {
-                var cvRes = cvService.findCvDetailById(app.getCvId(), app.getCandidateUserId());
-                if (cvRes != null) {
-                    // uploaded file first, otherwise the exported PDF of an online CV
-                    cvUrl = cvRes.getCvUrl() != null ? cvRes.getCvUrl() : cvRes.getPdfUrl();
-                }
-            } catch (Exception e) {
-                log.warn("Failed to fetch CV URL for app {}: {}", applicationId, e.getMessage());
-            }
-        }
-
-        // Map response
-        ApplicationResponse response = mapToResponse(app, jobTitle, null);
-        response.setCandidateName(candidateName);
-        response.setCandidateAvatar(candidateAvatar);
-        response.setCvUrl(cvUrl);
+        ApplicationResponse response = mapToResponse(app, jobTitle, companyName);
+        enrichSingleCandidateInfo(response, app);
+        response.setCvUrl(resolveCvUrl(app));
 
         return response;
     }
@@ -282,19 +288,26 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                         .orderByDesc(Application::getAppliedAt)
         );
 
-        // Map sang response (Gọi Job Service để lấy Title)
-        return apps.stream().map(app -> {
-            String jobTitle = "Unknown Job";
-            String companyName = "Unknown Company";
+        // Map sang response (đọc trực tiếp JobPost + Company để hiển thị đúng kể cả khi tin đã ẩn/hết hạn)
+        List<Long> postIds = apps.stream().map(Application::getJobPostId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, JobPost> jobMap = postIds.isEmpty() ? Collections.emptyMap()
+                : jobPostMapper.selectBatchIds(postIds).stream()
+                .collect(Collectors.toMap(JobPost::getId, Function.identity(), (a, b) -> a));
 
-            try {
-                JobPostResponse jobRes = jobPostService.getPostDetail(app.getJobPostId());
-                if (jobRes != null) {
-                    jobTitle = jobRes.getTitle();
-                    companyName = "Company ID: " + jobRes.getCompanyId();
-                }
-            } catch (Exception ignored) {
-            }
+        List<Long> companyIds = apps.stream()
+                .map(a -> a.getCompanyId() != null ? a.getCompanyId() : (jobMap.get(a.getJobPostId()) != null ? jobMap.get(a.getJobPostId()).getCompanyId() : null))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, String> companyNames = companyIds.isEmpty() ? Collections.emptyMap()
+                : companyDbMapper.selectBatchIds(companyIds).stream()
+                .collect(Collectors.toMap(Company::getId, Company::getName, (a, b) -> a));
+
+        return apps.stream().map(app -> {
+            JobPost jp = jobMap.get(app.getJobPostId());
+            String jobTitle = jp != null ? jp.getTitle() : "Unknown Job";
+            Long cid = app.getCompanyId() != null ? app.getCompanyId() : (jp != null ? jp.getCompanyId() : null);
+            String companyName = cid != null ? companyNames.getOrDefault(cid, "Doanh nghiệp") : "Doanh nghiệp";
 
             return mapToResponse(app, jobTitle, companyName);
         }).collect(Collectors.toList());
@@ -342,8 +355,8 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .eq(jobPostId != null, Application::getJobPostId, jobPostId)
                 .eq(status != null, Application::getStatus, status)
                 .eq(Application::getEmployerId, employerId)
-                // Best AI match first; not-yet-scored (NULL) last instead of Postgres' default NULLS FIRST.
-                .last("ORDER BY match_score DESC NULLS LAST, applied_at DESC");
+                // Best AI fit (level, then score) first; still scoring next; AI failures (FAILED, never scored) at the bottom.
+                .last("ORDER BY match_level DESC NULLS LAST, match_score DESC NULLS LAST, match_status IS NOT DISTINCT FROM 'FAILED', applied_at DESC");
 
         applicationDbMapper.selectPage(mpPage, wrapper);
 
@@ -380,15 +393,68 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
 
         final Map<Long, CandidateResponse> candidateMap = tempMap;
 
+        Map<Long, String> emailMap = new HashMap<>();
+        if (!candidateUserIds.isEmpty()) {
+            try {
+                List<UserAccount> users = userAccountMapper.selectBatchIds(candidateUserIds);
+                if (users != null) {
+                    emailMap = users.stream()
+                            .filter(u -> u.getId() != null && u.getEmail() != null)
+                            .collect(Collectors.toMap(UserAccount::getId, UserAccount::getEmail, (a, b) -> a));
+                }
+            } catch (Exception e) {
+                log.warn("Failed to batch fetch candidate emails: {}", e.getMessage());
+            }
+        }
+        final Map<Long, String> finalEmailMap = emailMap;
+
+        Map<Long, String> gpaByCandidateProfileId = new HashMap<>();
+        List<Long> profileIds = candidateMap.values().stream()
+                .map(CandidateResponse::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!profileIds.isEmpty()) {
+            try {
+                List<Education> edus = educationDbMapper.selectList(
+                        new LambdaQueryWrapper<Education>().in(Education::getCandidateId, profileIds)
+                );
+                if (edus != null) {
+                    edus.stream()
+                            .filter(ed -> ed.getCandidateId() != null && ed.getGpa() != null)
+                            .collect(Collectors.groupingBy(Education::getCandidateId))
+                            .forEach((cid, list) -> {
+                                Education best = list.stream()
+                                        .max(Comparator.comparing(Education::getStartDate, Comparator.nullsFirst(Comparator.naturalOrder())))
+                                        .orElse(list.get(0));
+                                String scale = best.getGpaScale() != null ? best.getGpaScale().stripTrailingZeros().toPlainString() : "4";
+                                gpaByCandidateProfileId.put(cid, String.format(Locale.US, "%.2f / %s", best.getGpa(), scale));
+                            });
+                }
+            } catch (Exception e) {
+                log.warn("Failed to batch fetch candidate GPAs: {}", e.getMessage());
+            }
+        }
+
         List<ApplicationResponse> responses = mpPage.getRecords().stream().map(app -> {
             CandidateResponse candidateInfo = candidateMap.get(app.getCandidateUserId());
 
-            String candidateName = (candidateInfo != null) ? candidateInfo.getFullName() : "Unknown Candidate";
+            String candidateName = (candidateInfo != null && StringUtils.isNotBlank(candidateInfo.getFullName()))
+                    ? candidateInfo.getFullName() : "Unknown Candidate";
             String candidateAvatar = (candidateInfo != null) ? candidateInfo.getAvatarUrl() : null;
 
             ApplicationResponse res = mapToResponse(app, jobTitles.getOrDefault(app.getJobPostId(), "Unknown Job"), null);
             res.setCandidateName(candidateName);
             res.setCandidateAvatar(candidateAvatar);
+            res.setEmail(finalEmailMap.get(app.getCandidateUserId()));
+            if (candidateInfo != null) {
+                res.setCandidateHeadline(candidateInfo.getHeadline());
+                res.setPhone(candidateInfo.getPhone());
+                res.setExperienceYears(candidateInfo.getExperienceYears());
+                res.setGpa(gpaByCandidateProfileId.get(candidateInfo.getId()));
+            }
+            res.setSkills(fetchSkillNames(app.getCandidateUserId()));
+            res.setCvUrl(resolveCvUrl(app));
 
             return res;
         }).collect(Collectors.toList());
@@ -428,7 +494,155 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .toStatus(status.getValue())
                 .changedBy(employerId)
                 .note(note)
+                .changedAt(Instant.now())
                 .build());
+
+        notifyCandidateStatusChanged(app, status, note);
+    }
+
+    private void enrichSingleCandidateInfo(ApplicationResponse res, Application app) {
+        if (app.getCandidateUserId() == null) return;
+        try {
+            List<CandidateResponse> profiles = candidateService.getBasicInfoBatch(List.of(app.getCandidateUserId()));
+            CandidateResponse info = (profiles != null && !profiles.isEmpty()) ? profiles.get(0) : null;
+            if (info != null) {
+                res.setCandidateName(StringUtils.defaultIfBlank(info.getFullName(), "Unknown Candidate"));
+                res.setCandidateAvatar(info.getAvatarUrl());
+                res.setCandidateHeadline(info.getHeadline());
+                res.setPhone(info.getPhone());
+                res.setExperienceYears(info.getExperienceYears());
+                if (info.getId() != null) {
+                    List<Education> edus = educationDbMapper.selectList(
+                            new LambdaQueryWrapper<Education>().eq(Education::getCandidateId, info.getId())
+                    );
+                    if (edus != null && !edus.isEmpty()) {
+                        edus.stream().filter(e -> e.getGpa() != null).findFirst().ifPresent(ed -> {
+                            String scale = ed.getGpaScale() != null ? ed.getGpaScale().stripTrailingZeros().toPlainString() : "4";
+                            res.setGpa(String.format(Locale.US, "%.2f / %s", ed.getGpa(), scale));
+                        });
+                    }
+                }
+            } else {
+                res.setCandidateName("Unknown Candidate");
+            }
+        } catch (Exception e) {
+            log.warn("Could not enrich candidate profile for app {}: {}", app.getId(), e.getMessage());
+            res.setCandidateName("Unknown Candidate");
+        }
+        try {
+            UserAccount ua = userAccountMapper.selectById(app.getCandidateUserId());
+            if (ua != null) {
+                res.setEmail(ua.getEmail());
+            }
+        } catch (Exception ignored) {
+        }
+        res.setSkills(fetchSkillNames(app.getCandidateUserId()));
+    }
+
+    private List<String> fetchSkillNames(Long candidateUserId) {
+        if (candidateUserId == null) return Collections.emptyList();
+        try {
+            List<CandidateSkillResponse> list = candidateSkillService.getAllByCandidate(candidateUserId);
+            if (list == null) return Collections.emptyList();
+            return list.stream()
+                    .map(CandidateSkillResponse::getSkillName)
+                    .filter(StringUtils::isNotBlank)
+                    .distinct()
+                    .toList();
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private String resolveCvUrl(Application app) {
+        String cvUrl = s3FileStorageService.presignedUrl(app.getCvFileKeySnapshot());
+        if (cvUrl == null && app.getCvId() != null) {
+            try {
+                CV rawCv = cvDbMapper.selectById(app.getCvId());
+                if (rawCv != null) {
+                    cvUrl = s3FileStorageService.presignedUrl(
+                            StringUtils.firstNonBlank(rawCv.getCvUrl(), rawCv.getPdfUrl()));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (cvUrl == null && app.getCvId() != null && app.getCandidateUserId() != null) {
+            try {
+                CvDetailDto cvRes = cvService.findCvDetailById(app.getCvId(), app.getCandidateUserId());
+                if (cvRes != null) {
+                    cvUrl = cvRes.getCvUrl() != null ? cvRes.getCvUrl() : cvRes.getPdfUrl();
+                }
+            } catch (Exception e) {
+                log.warn("Failed to resolve CV URL for app {}: {}", app.getId(), e.getMessage());
+            }
+        }
+        return cvUrl;
+    }
+
+    private String resolveCompanyName(Long companyId) {
+        if (companyId == null) return "Doanh nghiệp";
+        try {
+            Company company = companyDbMapper.selectById(companyId);
+            if (company != null && StringUtils.isNotBlank(company.getName())) {
+                return company.getName();
+            }
+        } catch (Exception ignored) {
+        }
+        return "Doanh nghiệp";
+    }
+
+    private void notifyCandidateStatusChanged(Application app, ApplicationStatus status, String note) {
+        JobPost jp = jobPostMapper.selectById(app.getJobPostId());
+        String jobTitle = jp != null ? jp.getTitle() : "vị trí ứng tuyển";
+        String companyName = resolveCompanyName(app.getCompanyId() != null ? app.getCompanyId() : (jp != null ? jp.getCompanyId() : null));
+        String title;
+        String content;
+        switch (status) {
+            case VIEWED -> {
+                title = "Nhà tuyển dụng đã xem CV của bạn";
+                content = companyName + " vừa xem hồ sơ ứng tuyển của bạn cho vị trí " + jobTitle + ".";
+            }
+            case SHORTLISTED -> {
+                title = "Hồ sơ của bạn đã vào vòng sơ tuyển";
+                content = "Chúc mừng! " + companyName + " đã đưa hồ sơ của bạn vào danh sách tiềm năng cho vị trí " + jobTitle + ".";
+            }
+            case INTERVIEWING -> {
+                title = "Bạn có lịch mời phỏng vấn mới";
+                content = companyName + " đã chuyển hồ sơ vị trí " + jobTitle + " sang vòng phỏng vấn.";
+            }
+            case OFFERED, HIRED -> {
+                title = "Chúc mừng! Cập nhật đề nghị / trúng tuyển";
+                content = companyName + " đã cập nhật kết quả trúng tuyển cho vị trí " + jobTitle + ".";
+            }
+            case REJECTED -> {
+                title = "Cập nhật kết quả ứng tuyển";
+                content = "Hồ sơ cho vị trí " + jobTitle + " tại " + companyName + " hiện chưa phù hợp."
+                        + (StringUtils.isNotBlank(note) ? " Ghi chú: " + note.strip() : "");
+            }
+            default -> {
+                title = "Cập nhật trạng thái hồ sơ ứng tuyển";
+                content = "Hồ sơ vị trí " + jobTitle + " tại " + companyName + " đã chuyển sang trạng thái " + status.getValue() + ".";
+            }
+        }
+        pushNotification(app.getCandidateUserId(), "APPLICATION_" + status.name(), title, content, app.getJobPostId());
+    }
+
+    private void pushNotification(Long recipientId, String type, String title, String content, Long jobPostId) {
+        if (recipientId == null) return;
+        try {
+            notificationDbMapper.insert(Notification.builder()
+                    .recipientId(recipientId)
+                    .type(type)
+                    .title(title)
+                    .content(content)
+                    .referenceType("JOB_POST")
+                    .referenceId(jobPostId != null ? jobPostId.toString() : null)
+                    .read(false)
+                    .createdAt(Instant.now())
+                    .build());
+        } catch (Exception e) {
+            log.warn("Could not record notification for user {}: {}", recipientId, e.getMessage());
+        }
     }
 
     /** Atomic in SQL so concurrent applications cannot lose an update; delta is an int, never user text. */

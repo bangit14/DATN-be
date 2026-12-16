@@ -6,6 +6,7 @@ import com.backend.itjob.job.dto.request.JobPostPageRequest;
 import com.backend.itjob.job.dto.response.ListDataRes;
 import com.backend.itjob.job.dto.request.JobPostUpdateRequest;
 import com.backend.itjob.common.dto.ApiResponse;
+import com.backend.itjob.job.dto.response.JobFilterOptionsResponse;
 import com.backend.itjob.job.dto.response.JobPostResponse;
 import com.backend.itjob.job.dto.response.JobPostSummaryResponse;
 import com.backend.itjob.job.enums.SuccessCode;
@@ -234,6 +235,16 @@ public class JobPostController {
 
 
 
+    @GetMapping("/filter-options")
+    public ResponseEntity<ApiResponse<JobFilterOptionsResponse>> getFilterOptions() {
+        JobFilterOptionsResponse options = jobPostService.getFilterOptions();
+        return ResponseEntity.ok(ApiResponse.success(
+                SuccessCode.GET_SUCCESS.getCode(),
+                "Job filter options fetched successfully",
+                options
+        ));
+    }
+
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<Page<JobPostSummaryResponse>>> searchPosts(
             @RequestParam(value = "keyword", required = false, defaultValue = "") String keyword,
@@ -242,6 +253,11 @@ public class JobPostController {
             @RequestParam(value = "skillId", required = false) Long skillId,
             @RequestParam(value = "companyId", required = false) Long companyId,
             @RequestParam(value = "level", required = false) String level,
+            @RequestParam(value = "minSalary", required = false) Long minSalary,
+            @RequestParam(value = "maxSalary", required = false) Long maxSalary,
+            @RequestParam(value = "salaryNegotiable", required = false) Boolean salaryNegotiable,
+            @RequestParam(value = "industry", required = false) String industry,
+            @RequestParam(value = "industryId", required = false) Long industryId,
             @PageableDefault(size = 10)
             @SortDefault.SortDefaults({
                     @SortDefault(sort = "expiredAt", direction = Sort.Direction.ASC),
@@ -256,6 +272,11 @@ public class JobPostController {
                 companyId,
                 location,
                 level,
+                minSalary,
+                maxSalary,
+                salaryNegotiable,
+                industry,
+                industryId,
                 pageable
         );
 

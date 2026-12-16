@@ -41,4 +41,10 @@ public class EmployerCvResponse {
     private List<String> experienceTitles;
     private List<String> experienceAreas;
     private List<String> educationMajors;
+
+    // From AI Matching (Talent Pool background scoring)
+    private String matchStatus;
+    private Double matchScore;
+    private Integer matchLevel;
+    private String matchExplanation;
 }

@@ -15,7 +15,9 @@ import com.backend.itjob.job.dto.request.MappedJobPostQuery;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.backend.itjob.application.matching.MatchJobProducer;
 import com.backend.itjob.common.client.AiNlpClient;
+import com.backend.itjob.common.storage.S3FileStorageService;
 import com.backend.itjob.profile.dto.response.CompanyBasicResponse;
+import com.backend.itjob.profile.entity.Company;
 import com.backend.itjob.profile.service.CompanyService;
 import com.backend.itjob.profile.service.EmployerService;
 import com.backend.itjob.job.service.SkillService;
@@ -40,6 +42,9 @@ import com.backend.itjob.job.enums.WorkMode;
 import com.backend.itjob.job.exception.AppException;
 import com.backend.itjob.job.mapper.db.JobPostDbMapper;
 import com.backend.itjob.job.mapper.db.JobPostNormDbMapper;
+import com.backend.itjob.job.dto.response.JobFilterOptionsResponse;
+import com.backend.itjob.job.entity.Industry;
+import com.backend.itjob.job.mapper.db.IndustryDbMapper;
 import com.backend.itjob.job.mapper.db.JobSkillDbMapper;
 import com.backend.itjob.job.mapper.db.SkillDbMapper;
 import com.backend.itjob.job.service.JobPostService;
@@ -76,12 +81,14 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private final JobPostNormDbMapper jobPostNormDbMapper;
     private final JobSkillDbMapper jobSkillDbMapper;
     private final SkillDbMapper skillDbMapper;
+    private final IndustryDbMapper industryDbMapper;
     private final ApplicationDbMapper applicationDbMapper;
     private final CompanyDbMapper companyDbMapper;
     private final EmployerService employerService;
     private final CompanyService companyService;
     private final SkillService skillService;
     private final AiNlpClient aiNlpClient;
+    private final S3FileStorageService s3FileStorageService;
     private final MatchJobProducer matchJobProducer;
     private final ObjectMapper objectMapper;
 
@@ -201,14 +208,15 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             applyNlpResultToPost(post, nlpRes);
 
             if (post.getJobPostNorm() != null) {
-                jobPostNormDbMapper.insert(post.getJobPostNorm());
+                upsertJobNorm(post.getJobPostNorm());
             }
 
             jobPostDbMapper.updateById(post);
 
         } catch (Exception ex) {
-            log.error("NLP processing failed for job post id={}: {}", post.getId(), ex.getMessage());
-            post.setNlpStatus("ERROR");
+            log.warn("NLP service unavailable for job post id={}, applying catalog skill fallback: {}", post.getId(), ex.getMessage());
+            upsertFallbackJobNorm(post);
+            post.setNlpStatus("FALLBACK");
             post.setNlpError(ex.getMessage());
             jobPostDbMapper.updateById(post);
         }
@@ -288,6 +296,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             publish(post);
         }
         jobPostDbMapper.updateById(post);
+        upsertFallbackJobNorm(post);
 
         JobPostResponse response = toJobPostResponse(post);
         fillSkillNames(response.getSkills());
@@ -508,6 +517,11 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         query.setSkillId(request.getSkillId());
         query.setCompanyId(request.getCompanyId());
         query.setPostIds(request.getPostIds());
+        query.setMinSalary(request.getMinSalary());
+        query.setMaxSalary(request.getMaxSalary());
+        query.setSalaryNegotiable(request.getSalaryNegotiable());
+        query.setIndustryId(request.getIndustryId());
+        query.setIndustry(StringUtils.trimToNull(request.getIndustry()));
         query.setFilters(mappedGroups);
         query.setHaveFilter(!mappedGroups.isEmpty());
         // An explicit status filter lifts the "ACTIVE and not expired" guard, so only admins may use it;
@@ -594,7 +608,13 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         MappedJobPostFieldFilter r = new MappedJobPostFieldFilter();
         r.setAlias("t0.");
         r.setField(col);
-        r.setOp(" " + op.getSqlOp() + " ");
+        String sqlOp = op.getSqlOp();
+        if (op == FilterOpEnum.CONTAINS) {
+            sqlOp = "ilike";
+        } else if (op == FilterOpEnum.DO_NOT_CONTAIN) {
+            sqlOp = "not ilike";
+        }
+        r.setOp(" " + sqlOp + " ");
 
         if (op == FilterOpEnum.CONTAINS || op == FilterOpEnum.DO_NOT_CONTAIN) {
             if (!val.startsWith("%") && !val.endsWith("%")) {
@@ -604,21 +624,35 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             r.setListValue(false);
         } else if (op == FilterOpEnum.IN || op == FilterOpEnum.NOT_IN) {
             String[] tokens = val.replace("[", "").replace("]", "").split(",");
-            List<String> elList = new ArrayList<>();
+            List<Object> elList = new ArrayList<>();
             for (String t : tokens) {
                 String trimmed = t.trim().replace("\"", "").replace("'", "");
                 if (!trimmed.isEmpty()) {
-                    elList.add(trimmed);
+                    elList.add(coerceColumnValue(col, trimmed));
                 }
             }
             r.setValue(elList);
             r.setListValue(true);
         } else {
-            r.setValue(val);
+            r.setValue(coerceColumnValue(col, val));
             r.setListValue(false);
         }
 
         return r;
+    }
+
+    private Object coerceColumnValue(String col, String val) {
+        if (col == null || val == null) return val;
+        try {
+            return switch (col) {
+                case "min_salary", "max_salary" -> new java.math.BigDecimal(val);
+                case "id", "industry_id", "company_id", "category_id", "posted_by", "vacancies" -> Long.valueOf(val);
+                case "salary_negotiable", "is_remote" -> Boolean.valueOf(val);
+                default -> val;
+            };
+        } catch (Exception e) {
+            return val;
+        }
     }
 
     @Override
@@ -628,12 +662,29 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             Long skillId, Long companyId,
             String location, String level, Pageable pageable
     ) {
+        return searchPosts(keyword, workMode, skillId, companyId, location, level, null, null, null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<JobPostSummaryResponse> searchPosts(
+            String keyword, String workMode,
+            Long skillId, Long companyId,
+            String location, String level,
+            Long minSalary, Long maxSalary, Boolean salaryNegotiable, String industry, Long industryId,
+            Pageable pageable
+    ) {
         JobPostPageRequest request = new JobPostPageRequest();
         request.setPageIndex(pageable.getPageNumber() + 1);
         request.setPageSize(pageable.getPageSize());
         request.setKeyword(keyword);
         request.setSkillId(skillId);
         request.setCompanyId(companyId);
+        request.setMinSalary(minSalary);
+        request.setMaxSalary(maxSalary);
+        request.setSalaryNegotiable(salaryNegotiable);
+        request.setIndustryId(industryId);
+        request.setIndustry(StringUtils.trimToNull(industry));
 
         List<JobPostFieldFilter> andFilters = new ArrayList<>();
         if (workMode != null && !workMode.isBlank() && !"ALL".equalsIgnoreCase(workMode)) {
@@ -651,6 +702,146 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         return new PageImpl<>(res.getList(), pageable, res.getTotal());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public JobFilterOptionsResponse getFilterOptions() {
+        Instant now = Instant.now();
+        List<JobPost> activeJobs = jobPostDbMapper.selectList(
+                new LambdaQueryWrapper<JobPost>()
+                        .eq(JobPost::getStatus, PostStatus.ACTIVE)
+                        .and(w -> w.isNull(JobPost::getExpiredAt).or().gt(JobPost::getExpiredAt, now))
+        );
+
+        // 1. Industries with active job counts & distinct positions
+        List<Industry> allIndustries = industryDbMapper.selectList(
+                new LambdaQueryWrapper<Industry>().orderByAsc(Industry::getName)
+        );
+        Map<Long, Long> industryCounts = new HashMap<>();
+        Map<Long, LinkedHashSet<String>> industryPositions = new HashMap<>();
+        for (JobPost job : activeJobs) {
+            if (job.getIndustryId() != null) {
+                industryCounts.merge(job.getIndustryId(), 1L, Long::sum);
+                String pos = StringUtils.isNotBlank(job.getPosition()) ? job.getPosition().trim() : StringUtils.trimToNull(job.getTitle());
+                if (pos != null) {
+                    industryPositions.computeIfAbsent(job.getIndustryId(), k -> new LinkedHashSet<>()).add(pos);
+                }
+            }
+        }
+        List<JobFilterOptionsResponse.IndustryOption> industryOptions = allIndustries.stream()
+                .map(ind -> JobFilterOptionsResponse.IndustryOption.builder()
+                        .id(ind.getId())
+                        .name(ind.getName())
+                        .count(industryCounts.getOrDefault(ind.getId(), 0L))
+                        .positions(industryPositions.getOrDefault(ind.getId(), new LinkedHashSet<>()).stream().limit(8).toList())
+                        .build())
+                .sorted(Comparator.comparingLong(JobFilterOptionsResponse.IndustryOption::getCount).reversed()
+                        .thenComparing(JobFilterOptionsResponse.IndustryOption::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+
+        // 2. Locations
+        Map<String, Long> locationCounts = new LinkedHashMap<>();
+        for (JobPost job : activeJobs) {
+            if (StringUtils.isNotBlank(job.getLocation())) {
+                String loc = job.getLocation().trim();
+                locationCounts.merge(loc, 1L, Long::sum);
+            }
+        }
+        List<JobFilterOptionsResponse.OptionCount> locationOptions = locationCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(e -> JobFilterOptionsResponse.OptionCount.builder()
+                        .value(e.getKey()).label(e.getKey()).count(e.getValue()).build())
+                .toList();
+
+        // 3. Levels
+        Map<String, Long> levelCounts = new LinkedHashMap<>();
+        for (JobPost job : activeJobs) {
+            if (StringUtils.isNotBlank(job.getLevel())) {
+                String lvl = job.getLevel().trim();
+                levelCounts.merge(lvl, 1L, Long::sum);
+            }
+        }
+        List<JobFilterOptionsResponse.OptionCount> levelOptions = levelCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(e -> JobFilterOptionsResponse.OptionCount.builder()
+                        .value(e.getKey()).label(e.getKey()).count(e.getValue()).build())
+                .toList();
+
+        // 4. Work modes
+        Map<String, String> modeLabels = Map.of(
+                "ONSITE", "Tại văn phòng (On-site)",
+                "HYBRID", "Linh hoạt (Hybrid)",
+                "REMOTE", "Từ xa (Remote)"
+        );
+        Map<String, Long> workModeCounts = new LinkedHashMap<>();
+        for (JobPost job : activeJobs) {
+            if (job.getWorkMode() != null) {
+                workModeCounts.merge(job.getWorkMode().name(), 1L, Long::sum);
+            }
+        }
+        List<JobFilterOptionsResponse.OptionCount> workModeOptions = List.of("ONSITE", "HYBRID", "REMOTE").stream()
+                .map(code -> JobFilterOptionsResponse.OptionCount.builder()
+                        .value(code)
+                        .label(modeLabels.getOrDefault(code, code))
+                        .count(workModeCounts.getOrDefault(code, 0L))
+                        .build())
+                .toList();
+
+        // 5. Skills linked to active jobs
+        List<Long> activeJobIds = activeJobs.stream().map(JobPost::getId).toList();
+        Map<Long, Long> skillJobCounts = new HashMap<>();
+        if (!activeJobIds.isEmpty()) {
+            List<JobSkill> links = jobSkillDbMapper.selectList(
+                    new LambdaQueryWrapper<JobSkill>().in(JobSkill::getJobId, activeJobIds)
+            );
+            for (JobSkill js : links) {
+                if (js.getSkillId() != null) {
+                    skillJobCounts.merge(js.getSkillId(), 1L, Long::sum);
+                }
+            }
+        }
+        List<Skill> allSkills = skillDbMapper.selectList(new LambdaQueryWrapper<Skill>().orderByAsc(Skill::getName));
+        List<JobFilterOptionsResponse.SkillOption> skillOptions = allSkills.stream()
+                .map(sk -> JobFilterOptionsResponse.SkillOption.builder()
+                        .id(sk.getId())
+                        .name(sk.getName())
+                        .count(skillJobCounts.getOrDefault(sk.getId(), 0L))
+                        .build())
+                .sorted(Comparator.comparingLong(JobFilterOptionsResponse.SkillOption::getCount).reversed()
+                        .thenComparing(JobFilterOptionsResponse.SkillOption::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+
+        // 6. Companies with active jobs
+        Map<Long, Long> companyCounts = new HashMap<>();
+        for (JobPost job : activeJobs) {
+            if (job.getCompanyId() != null) {
+                companyCounts.merge(job.getCompanyId(), 1L, Long::sum);
+            }
+        }
+        List<JobFilterOptionsResponse.CompanyOption> companyOptions = Collections.emptyList();
+        if (!companyCounts.isEmpty()) {
+            List<Company> companies = companyDbMapper.selectBatchIds(companyCounts.keySet());
+            companyOptions = companies.stream()
+                    .filter(Objects::nonNull)
+                    .map(c -> JobFilterOptionsResponse.CompanyOption.builder()
+                            .id(c.getId())
+                            .name(c.getName())
+                            .count(companyCounts.getOrDefault(c.getId(), 0L))
+                            .build())
+                    .sorted(Comparator.comparingLong(JobFilterOptionsResponse.CompanyOption::getCount).reversed()
+                            .thenComparing(JobFilterOptionsResponse.CompanyOption::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
+                    .toList();
+        }
+
+        return JobFilterOptionsResponse.builder()
+                .industries(industryOptions)
+                .locations(locationOptions)
+                .levels(levelOptions)
+                .workModes(workModeOptions)
+                .skills(skillOptions)
+                .companies(companyOptions)
+                .build();
+    }
+
     private void fillCompanyNames(List<JobPost> posts, List<JobPostSummaryResponse> summaries) {
         if (posts == null || posts.isEmpty()) return;
 
@@ -663,17 +854,25 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         if (companyIds.isEmpty()) return;
 
         try {
-            List<CompanyBasicResponse> companies = companyService.getBasicBatch(companyIds);
+            List<Company> companies = companyDbMapper.selectBatchIds(companyIds);
             if (companies == null) return;
 
-            Map<Long, String> map = companies.stream()
+            Map<Long, Company> map = companies.stream()
                     .filter(Objects::nonNull)
-                    .collect(Collectors.toMap(CompanyBasicResponse::getId, CompanyBasicResponse::getName, (a, b) -> a));
+                    .collect(Collectors.toMap(Company::getId, c -> c, (a, b) -> a));
 
             for (int i = 0; i < posts.size(); i++) {
                 Long cid = posts.get(i).getCompanyId();
                 if (cid != null && map.containsKey(cid)) {
-                    summaries.get(i).setCompanyName(map.get(cid));
+                    Company c = map.get(cid);
+                    summaries.get(i).setCompanyId(cid);
+                    summaries.get(i).setCompanyName(c.getName());
+                    String rawLogo = c.getLogoUrl();
+                    if (StringUtils.isNotBlank(rawLogo)) {
+                        String resolved = rawLogo.startsWith("http://") || rawLogo.startsWith("https://")
+                                ? rawLogo : s3FileStorageService.presignedUrl(rawLogo);
+                        summaries.get(i).setCompanyLogo(resolved);
+                    }
                 }
             }
         } catch (Exception ignored) {
@@ -758,6 +957,49 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         post.setNlpStatus("DONE");
         post.setNlpError(null);
         post.setProcessedAt(res.getProcessedAt());
+    }
+
+    private void upsertJobNorm(JobPostNorm norm) {
+        if (norm == null || norm.getJobId() == null) return;
+        JobPostNorm existing = jobPostNormDbMapper.selectOne(
+                new LambdaQueryWrapper<JobPostNorm>().eq(JobPostNorm::getJobId, norm.getJobId())
+        );
+        if (existing == null) {
+            jobPostNormDbMapper.insert(norm);
+        } else {
+            norm.setId(existing.getId());
+            jobPostNormDbMapper.updateById(norm);
+        }
+    }
+
+    /** Ensures Suggested Jobs (job_norms) works from catalog skills even when external NLP on port 8087 is offline. */
+    private void upsertFallbackJobNorm(JobPost post) {
+        if (post == null || post.getId() == null) return;
+        try {
+            List<JobSkill> jSkills = post.getJobSkills() != null ? post.getJobSkills()
+                    : jobSkillDbMapper.selectList(new LambdaQueryWrapper<JobSkill>().eq(JobSkill::getJobId, post.getId()));
+            List<Long> skillIds = jSkills == null ? Collections.emptyList()
+                    : jSkills.stream().map(JobSkill::getSkillId).filter(Objects::nonNull).distinct().toList();
+            List<String> skillNames = skillIds.isEmpty() ? Collections.emptyList()
+                    : skillDbMapper.selectBatchIds(skillIds).stream()
+                    .map(Skill::getName)
+                    .filter(StringUtils::isNotBlank)
+                    .map(s -> s.strip().toLowerCase(Locale.ROOT))
+                    .distinct()
+                    .toList();
+            JobPostNorm norm = JobPostNorm.builder()
+                    .jobId(post.getId())
+                    .skillsNorm(skillNames)
+                    .experienceLevel(post.getLevel())
+                    .workModesNorm(post.getWorkMode() != null ? List.of(post.getWorkMode().name()) : Collections.emptyList())
+                    .locationsNorm(StringUtils.isNotBlank(post.getLocation()) ? List.of(post.getLocation().strip()) : Collections.emptyList())
+                    .modelVersion("catalog-fallback")
+                    .processedAt(OffsetDateTime.now())
+                    .build();
+            upsertJobNorm(norm);
+        } catch (Exception e) {
+            log.warn("Could not upsert fallback job_norms for job {}: {}", post.getId(), e.getMessage());
+        }
     }
 
     private Long resolveCompanyIdOrThrow(Long employerUserId) {
