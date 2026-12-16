@@ -36,7 +36,7 @@ public class AuthController {
         return ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Strict")
+                .sameSite(cookieSecure ? "None" : "Strict")
                 .path("/api/auth")
                 .maxAge(maxAgeSeconds)
                 .build();
