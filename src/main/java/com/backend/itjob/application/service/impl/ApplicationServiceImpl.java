@@ -356,7 +356,7 @@ public class ApplicationServiceImpl extends ServiceImpl<ApplicationDbMapper, App
                 .eq(status != null, Application::getStatus, status)
                 .eq(Application::getEmployerId, employerId)
                 // Best AI fit (level, then score) first; still scoring next; AI failures (FAILED, never scored) at the bottom.
-                .last("ORDER BY match_level DESC NULLS LAST, match_score DESC NULLS LAST, match_status IS NOT DISTINCT FROM 'FAILED', applied_at DESC");
+                .last("ORDER BY match_level DESC NULLS LAST, match_score DESC NULLS LAST, match_status IS NOT DISTINCT FROM 'FAILED', applied_at DESC, id DESC");
 
         applicationDbMapper.selectPage(mpPage, wrapper);
 

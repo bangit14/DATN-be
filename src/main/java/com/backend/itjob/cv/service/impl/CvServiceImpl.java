@@ -192,7 +192,10 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
             cv.setPdfUrl(pdfKey);
             cv.setUpdatedAt(OffsetDateTime.now());
             cvDbMapper.updateById(cv);
-            if (previousPdfKey != null && !previousPdfKey.isBlank() && !previousPdfKey.equals(pdfKey)) {
+            // applications keep the key of the PDF as it was when the candidate applied; employers still open that file
+            boolean submitted = applicationDbMapper.exists(new LambdaQueryWrapper<Application>()
+                    .eq(Application::getCvFileKeySnapshot, previousPdfKey));
+            if (previousPdfKey != null && !previousPdfKey.isBlank() && !submitted) {
                 s3FileStorageService.deleteFile(previousPdfKey);
             }
             return mapToCvDetailDto(cv);

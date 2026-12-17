@@ -8,8 +8,7 @@ import com.backend.itjob.cv.entity.CV;
 import com.backend.itjob.cv.mapper.db.CVDbMapper;
 import com.backend.itjob.job.entity.Skill;
 import com.backend.itjob.job.mapper.db.SkillDbMapper;
-import com.backend.itjob.profile.dto.response.candidate.skill.CandidateSkillResponse;
-import com.backend.itjob.profile.service.CandidateSkillService;
+import com.backend.itjob.profile.mapper.db.CandidateSkillDbMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +34,7 @@ public class CvNlpProcessor {
     private final CvNormService cvNormService;
     private final CVDbMapper cvDbMapper;
     private final SkillDbMapper skillDbMapper;
-    private final CandidateSkillService candidateSkillService;
+    private final CandidateSkillDbMapper candidateSkillDbMapper;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -76,12 +75,10 @@ public class CvNlpProcessor {
         }
         CV cv = cvDbMapper.selectById(cvId);
         if (cv != null && cv.getCandidateUserId() != null) {
-            List<CandidateSkillResponse> cSkills = candidateSkillService.getAllByCandidate(cv.getCandidateUserId());
-            if (cSkills != null) {
-                for (CandidateSkillResponse cs : cSkills) {
-                    if (StringUtils.isNotBlank(cs.getSkillName())) {
-                        matched.add(cs.getSkillName().strip().toLowerCase(Locale.ROOT));
-                    }
+            // Not CandidateSkillService: it requires a logged-in user, and this @Async thread has none.
+            for (String name : candidateSkillDbMapper.selectSkillNamesByUserId(cv.getCandidateUserId())) {
+                if (StringUtils.isNotBlank(name)) {
+                    matched.add(name.strip().toLowerCase(Locale.ROOT));
                 }
             }
         }

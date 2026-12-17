@@ -80,7 +80,7 @@ public class ApplicationMatcher {
                 .eq(Application::getCvId, app.getCvId()));
     }
 
-    /** Summary, gaps and per-requirement breakdown (weight, coverage, CV evidence): what the employer reads on the candidate card. */
+    /** Summary, gaps and per-requirement breakdown (weight, coverage, CV evidence). The frontend parses these lines (utils/matchExplanation.js): change both together. */
     public static String explain(AiMatchClient.Explanation e) {
         if (e == null) {
             return null;
