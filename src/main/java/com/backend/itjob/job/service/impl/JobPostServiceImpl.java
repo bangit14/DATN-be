@@ -3,6 +3,7 @@ package com.backend.itjob.job.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.backend.itjob.application.mapper.db.ApplicationDbMapper;
+import com.backend.itjob.common.core.base.BaseMappedFieldFilter;
 import com.backend.itjob.common.core.enums.FilterOpEnum;
 import com.backend.itjob.common.core.enums.SortDirectionEnum;
 import com.backend.itjob.common.core.utils.PropertyColumnUtil;
@@ -49,6 +50,8 @@ import com.backend.itjob.job.mapper.db.JobSkillDbMapper;
 import com.backend.itjob.job.mapper.db.SkillDbMapper;
 import com.backend.itjob.job.service.JobPostService;
 import com.backend.itjob.profile.mapper.db.CompanyDbMapper;
+import com.backend.itjob.auth.entity.UserAccount;
+import com.backend.itjob.auth.mapper.db.UserAccountMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -84,6 +87,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private final IndustryDbMapper industryDbMapper;
     private final ApplicationDbMapper applicationDbMapper;
     private final CompanyDbMapper companyDbMapper;
+    private final UserAccountMapper userAccountMapper;
     private final EmployerService employerService;
     private final CompanyService companyService;
     private final SkillService skillService;
@@ -141,6 +145,10 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         populateSkills(post);
         JobPostResponse response = toJobPostResponse(post);
         fillSkillNames(response.getSkills());
+        Industry industry = post.getIndustryId() == null ? null : industryDbMapper.selectById(post.getIndustryId());
+        response.setIndustryName(industry == null ? null : industry.getName());
+        UserAccount poster = post.getPostedBy() == null ? null : userAccountMapper.selectById(post.getPostedBy());
+        response.setPostedByEmail(poster == null ? null : poster.getEmail());
 
         return response;
     }
@@ -633,6 +641,13 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             }
             r.setValue(elList);
             r.setListValue(true);
+        } else if ("created_at".equals(col)) {
+            // The filter sends a day (yyyy-MM-dd); "up to" includes that whole day, Vietnam time.
+            java.time.LocalDate day = java.time.LocalDate.parse(val);
+            boolean upTo = op == FilterOpEnum.AT_BEST;
+            r.setOp(upTo ? " < " : r.getOp());
+            r.setValue((upTo ? day.plusDays(1) : day).atStartOfDay(VIETNAM).toOffsetDateTime());
+            r.setListValue(false);
         } else {
             r.setValue(coerceColumnValue(col, val));
             r.setListValue(false);
@@ -641,13 +656,20 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         return r;
     }
 
+    private static void applyFilter(LambdaQueryWrapper<JobPost> wrapper, BaseMappedFieldFilter filter) {
+        Object[] values = filter.isListValue() ? ((List<?>) filter.getValue()).toArray() : new Object[]{filter.getValue()};
+        String marks = java.util.stream.IntStream.range(0, values.length).mapToObj(i -> "{" + i + "}").collect(Collectors.joining(","));
+        wrapper.apply(filter.getField() + filter.getOp() + (filter.isListValue() ? "(" + marks + ")" : marks), values);
+    }
+
     private Object coerceColumnValue(String col, String val) {
         if (col == null || val == null) return val;
         try {
             return switch (col) {
                 case "min_salary", "max_salary" -> new java.math.BigDecimal(val);
-                case "id", "industry_id", "company_id", "category_id", "posted_by", "vacancies" -> Long.valueOf(val);
+                case "id", "industry_id", "company_id", "category_id", "posted_by", "vacancies", "application_count" -> Long.valueOf(val);
                 case "salary_negotiable", "is_remote" -> Boolean.valueOf(val);
+                case "deadline" -> java.time.LocalDate.parse(val);
                 default -> val;
             };
         } catch (Exception e) {
@@ -1021,7 +1043,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     @Override
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<JobPostResponse> getMyPosts(Long employerUserId, PostStatus status, String keyword,
-                                                                          int page, int size) {
+                                                                          List<List<JobPostFieldFilter>> filters, int page, int size) {
         Objects.requireNonNull(employerUserId, "Employer User ID must not be null");
         Page<JobPost> mpPage = new Page<>(page + 1, size);
 
@@ -1030,6 +1052,11 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
                 .eq(status != null, JobPost::getStatus, status)
                 .apply(StringUtils.isNotBlank(keyword), "(title ILIKE {0} OR position ILIKE {0})", "%" + StringUtils.trimToEmpty(keyword) + "%")
                 .orderByDesc(JobPost::getCreatedAt);
+
+        // Same OR-of-AND groups as getJobPostPage, always on top of "my own posts".
+        List<GroupMappedJobPostFieldFilter> groups = mapGroupFilters(filters, new boolean[1]);
+        wrapper.and(!groups.isEmpty(), any -> groups.forEach(group ->
+                any.or(all -> group.getFilters().forEach(f -> applyFilter(all, f)))));
 
         jobPostDbMapper.selectPage(mpPage, wrapper);
 

@@ -5,6 +5,7 @@ import com.backend.itjob.cv.entity.CV;
 import com.backend.itjob.cv.entity.CvNorm;
 import com.backend.itjob.cv.mapper.db.CVDbMapper;
 import com.backend.itjob.cv.mapper.db.CvNormDbMapper;
+import com.backend.itjob.cv.util.CvProfileParser;
 import com.backend.itjob.job.entity.JobPost;
 import com.backend.itjob.job.entity.JobPostNorm;
 import com.backend.itjob.job.entity.JobSkill;
@@ -66,12 +67,12 @@ public class MatchingServiceImpl implements MatchingService {
                     .map(s -> s.strip().toLowerCase(Locale.ROOT))
                     .forEach(cvSkills::add);
         }
-        if (cvSkills.isEmpty()) {
-            cvSkills.addAll(extractFallbackCvSkills(userId, cv));
-        }
-        if (cvSkills.isEmpty()) {
-            return Collections.emptyList();
-        }
+        candidateSkillService.getAllByCandidate(userId).stream()
+                .map(CandidateSkillResponse::getSkillName)
+                .filter(StringUtils::isNotBlank)
+                .map(s -> s.strip().toLowerCase(Locale.ROOT))
+                .forEach(cvSkills::add);
+        String cvText = StringUtils.firstNonBlank(cv.getRawText(), cv.getContentJson());
 
         Instant now = Instant.now();
         List<JobPost> activePosts = jobPostDbMapper.selectList(
@@ -92,102 +93,60 @@ public class MatchingServiceImpl implements MatchingService {
         Map<Long, JobPostNorm> normByJobId = existingNorms == null ? new HashMap<>()
                 : existingNorms.stream().collect(Collectors.toMap(JobPostNorm::getJobId, Function.identity(), (a, b) -> a));
 
-        List<Long> missingNormJobIds = postMap.keySet().stream()
-                .filter(jid -> !normByJobId.containsKey(jid)
-                        || normByJobId.get(jid).getSkillsNorm() == null
-                        || normByJobId.get(jid).getSkillsNorm().isEmpty())
-                .toList();
-        if (!missingNormJobIds.isEmpty()) {
-            populateTransientNormsFromJobSkills(missingNormJobIds, normByJobId);
-        }
+        Map<Long, List<String>> skillsByJobId = jobSkillNames(postMap.keySet());
 
-        return normByJobId.values().stream()
-                .map(norm -> calculateMatch(cvSkills, cvLat, cvLon, request, postMap.get(norm.getJobId()), norm))
+        return activePosts.stream()
+                .map(post -> calculateMatch(cvText, cvSkills, cvLat, cvLon, request, post,
+                        skillsByJobId.get(post.getId()), normByJobId.get(post.getId())))
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(JobMatchResult::getScore).reversed())
                 .collect(Collectors.toList());
     }
 
-    private Set<String> extractFallbackCvSkills(Long userId, CV cv) {
-        Set<String> out = new LinkedHashSet<>();
-        String hay = StringUtils.defaultString(StringUtils.firstNonBlank(cv.getRawText(), cv.getContentJson()))
-                .toLowerCase(Locale.ROOT);
-        List<Skill> catalog = skillDbMapper.selectList(new LambdaQueryWrapper<Skill>().eq(Skill::getIsActive, true));
-        if (catalog != null && !hay.isBlank()) {
-            for (Skill sk : catalog) {
-                if (StringUtils.isNotBlank(sk.getName())) {
-                    String needle = sk.getName().strip().toLowerCase(Locale.ROOT);
-                    if (!needle.isEmpty() && hay.contains(needle)) {
-                        out.add(needle);
-                    }
-                }
-            }
-        }
-        try {
-            List<CandidateSkillResponse> cSkills = candidateSkillService.getAllByCandidate(userId);
-            if (cSkills != null) {
-                cSkills.stream()
-                        .map(CandidateSkillResponse::getSkillName)
-                        .filter(StringUtils::isNotBlank)
-                        .map(s -> s.strip().toLowerCase(Locale.ROOT))
-                        .forEach(out::add);
-            }
-        } catch (Exception ignored) {
-        }
-        return out;
-    }
-
-    private void populateTransientNormsFromJobSkills(List<Long> jobIds, Map<Long, JobPostNorm> normByJobId) {
-        List<JobSkill> jsList = jobSkillDbMapper.selectList(
+    /** The skills shown on the job page. job_norms is not used for them: its seeded names are not in the catalog. */
+    private Map<Long, List<String>> jobSkillNames(Collection<Long> jobIds) {
+        List<JobSkill> jobSkills = jobSkillDbMapper.selectList(
                 new LambdaQueryWrapper<JobSkill>().in(JobSkill::getJobId, jobIds)
         );
-        if (jsList == null || jsList.isEmpty()) return;
-        List<Long> sids = jsList.stream().map(JobSkill::getSkillId).filter(Objects::nonNull).distinct().toList();
-        if (sids.isEmpty()) return;
-        Map<Long, String> skillNames = skillDbMapper.selectBatchIds(sids).stream()
-                .filter(s -> s.getId() != null && StringUtils.isNotBlank(s.getName()))
-                .collect(Collectors.toMap(Skill::getId, s -> s.getName().strip().toLowerCase(Locale.ROOT), (a, b) -> a));
-        jsList.stream().collect(Collectors.groupingBy(JobSkill::getJobId)).forEach((jid, list) -> {
-            List<String> names = list.stream()
-                    .map(js -> skillNames.get(js.getSkillId()))
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .toList();
-            if (!names.isEmpty()) {
-                JobPostNorm norm = normByJobId.computeIfAbsent(jid, id -> JobPostNorm.builder().jobId(id).build());
-                norm.setSkillsNorm(names);
-            }
-        });
+        if (jobSkills.isEmpty()) return Map.of();
+        Map<Long, String> names = skillDbMapper.selectBatchIds(
+                        jobSkills.stream().map(JobSkill::getSkillId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Skill::getId, Skill::getName));
+        return jobSkills.stream()
+                .filter(js -> names.containsKey(js.getSkillId()))
+                .collect(Collectors.groupingBy(JobSkill::getJobId,
+                        Collectors.mapping(js -> names.get(js.getSkillId()), Collectors.toList())));
     }
 
     private JobMatchResult calculateMatch(
+            String cvText,
             Set<String> cvSkills,
             Double cvLat,
             Double cvLon,
             JobMatchingRequest request,
             JobPost post,
+            List<String> jobSkills,
             JobPostNorm jobNorm
     ) {
-        if (post == null || jobNorm == null || jobNorm.getSkillsNorm() == null || jobNorm.getSkillsNorm().isEmpty()) {
+        if (jobSkills == null) {
             return null;
         }
 
-        Set<String> jobSkills = jobNorm.getSkillsNorm().stream()
-                .filter(StringUtils::isNotBlank)
-                .map(s -> s.strip().toLowerCase(Locale.ROOT))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        if (jobSkills.isEmpty()) {
+        List<String> matched = jobSkills.stream()
+                .filter(name -> cvSkills.contains(name.strip().toLowerCase(Locale.ROOT))
+                        || CvProfileParser.mentionsSkill(cvText, name))
+                .toList();
+        if (matched.isEmpty()) {
             return null;
         }
-        Set<String> matched = new LinkedHashSet<>(cvSkills);
-        matched.retainAll(jobSkills);
 
         double skillScore = (double) matched.size() / jobSkills.size();
 
         Double distanceKm = null;
-        double locationScore = 1.0;
+        double locationScore = 0;
+        double finalScore = skillScore; // an unknown distance earns no points
 
-        if (cvLat != null && cvLon != null && jobNorm.getLat() != null && jobNorm.getLon() != null) {
+        if (cvLat != null && cvLon != null && jobNorm != null && jobNorm.getLat() != null && jobNorm.getLon() != null) {
             distanceKm = haversine(cvLat, cvLon, jobNorm.getLat(), jobNorm.getLon());
             if (request.getMaxDistanceKm() != null && distanceKm > request.getMaxDistanceKm()) {
                 return null;
@@ -196,9 +155,9 @@ public class MatchingServiceImpl implements MatchingService {
                     distanceKm <= 5 ? 1.0 :
                             distanceKm <= 15 ? 0.7 :
                                     distanceKm <= 30 ? 0.4 : 0.1;
+            finalScore = 0.7 * skillScore + 0.3 * locationScore;
         }
 
-        double finalScore = 0.7 * skillScore + 0.3 * locationScore;
         if (finalScore < 0.2) {
             return null;
         }
@@ -208,7 +167,7 @@ public class MatchingServiceImpl implements MatchingService {
                 .companyId(post.getCompanyId())
                 .score(round(finalScore))
                 .skillScore(round(skillScore))
-                .matchedSkills(new ArrayList<>(matched))
+                .matchedSkills(matched)
                 .distanceKm(distanceKm != null ? round(distanceKm) : null)
                 .locationScore(round(locationScore))
                 .build();

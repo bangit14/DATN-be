@@ -2,6 +2,7 @@ package com.backend.itjob.job.controller;
 
 import com.backend.itjob.job.enums.PostStatus;
 import com.backend.itjob.job.dto.request.JobPostRequest;
+import com.backend.itjob.job.dto.request.JobPostFieldFilter;
 import com.backend.itjob.job.dto.request.JobPostPageRequest;
 import com.backend.itjob.job.dto.response.ListDataRes;
 import com.backend.itjob.job.dto.request.JobPostUpdateRequest;
@@ -289,18 +290,20 @@ public class JobPostController {
                 ));
     }
 
-    @GetMapping("/employer/my-posts")
+    /** GET lists; POST also takes advanced filters in the body. */
+    @RequestMapping(value = "/employer/my-posts", method = {RequestMethod.GET, RequestMethod.POST})
     @PreAuthorize("hasRole('EMPLOYER')")
     public ResponseEntity<ApiResponse<Page<JobPostResponse>>> getMyPosts(
             @AuthenticationPrincipal String userIdStr,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "status", required = false) PostStatus status,
-            @RequestParam(name = "keyword", required = false) String keyword
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestBody(required = false) List<List<JobPostFieldFilter>> filters
     ) {
         Long employerId = Long.valueOf(userIdStr);
 
-        Page<JobPostResponse> response = jobPostService.getMyPosts(employerId, status, keyword, page, size);
+        Page<JobPostResponse> response = jobPostService.getMyPosts(employerId, status, keyword, filters, page, size);
 
         return ResponseEntity.ok(ApiResponse.success(
                 SuccessCode.INTERNSHIP_POST_FETCHED.getCode(),

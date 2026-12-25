@@ -39,7 +39,11 @@ public class JobPostResponse {
     private int applicationCount;
 
     private Long companyId;
+    private Long industryId;
     private Long postedBy;
+    /** Filled for the admin detail only. */
+    private String industryName;
+    private String postedByEmail;
 
     private Instant createdAt;
     private Instant updatedAt;

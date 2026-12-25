@@ -498,6 +498,30 @@ public final class CvProfileParser {
         return LocalDate.of(Integer.parseInt(year.group()), month, 1);
     }
 
+    /**
+     * Whole-word check that a CV mentions a catalog skill. Names look like "PostgreSQL / MySQL" or
+     * "CRM (Salesforce / HubSpot)": any alias in the text counts.
+     */
+    public static boolean mentionsSkill(String text, String skillName) {
+        if (text == null || skillName == null) {
+            return false;
+        }
+        for (String alias : skillName.replaceAll("\\(.*?\\)", "").split("/")) {
+            String a = alias.trim();
+            if (a.length() < 2) {
+                continue; // "C" or "R" would match any lone letter
+            }
+            // short aliases (AI, Go) only match with exact case to avoid hitting ordinary words
+            int flags = a.length() <= 3 ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+            // the second lookbehind: CVs built in the app are JSON, where a line break is a literal "\n"
+            if (Pattern.compile("(?:(?<![\\p{L}\\p{N}+#.])|(?<=\\\\[nrt]))" + Pattern.quote(a) + "(?![\\p{L}\\p{N}+#])", flags)
+                    .matcher(text).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String bullets(List<String> lines) {
         if (lines.isEmpty()) {
             return null;

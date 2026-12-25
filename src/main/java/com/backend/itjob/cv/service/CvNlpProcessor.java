@@ -6,6 +6,7 @@ import com.backend.itjob.cv.dto.CvNlpResultDto;
 import com.backend.itjob.cv.dto.CvUploadedEvent;
 import com.backend.itjob.cv.entity.CV;
 import com.backend.itjob.cv.mapper.db.CVDbMapper;
+import com.backend.itjob.cv.util.CvProfileParser;
 import com.backend.itjob.job.entity.Skill;
 import com.backend.itjob.job.mapper.db.SkillDbMapper;
 import com.backend.itjob.profile.mapper.db.CandidateSkillDbMapper;
@@ -61,16 +62,10 @@ public class CvNlpProcessor {
 
     private CvNlpResultDto buildFallbackCvNorm(Long cvId, String rawText) {
         Set<String> matched = new LinkedHashSet<>();
-        String hay = StringUtils.defaultString(rawText).toLowerCase(Locale.ROOT);
         List<Skill> catalog = skillDbMapper.selectList(new LambdaQueryWrapper<Skill>().eq(Skill::getIsActive, true));
-        if (catalog != null && !hay.isBlank()) {
-            for (Skill sk : catalog) {
-                if (StringUtils.isNotBlank(sk.getName())) {
-                    String needle = sk.getName().strip().toLowerCase(Locale.ROOT);
-                    if (!needle.isEmpty() && hay.contains(needle)) {
-                        matched.add(needle);
-                    }
-                }
+        for (Skill sk : catalog) {
+            if (CvProfileParser.mentionsSkill(rawText, sk.getName())) {
+                matched.add(sk.getName().strip().toLowerCase(Locale.ROOT));
             }
         }
         CV cv = cvDbMapper.selectById(cvId);

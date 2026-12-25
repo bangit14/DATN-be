@@ -20,8 +20,8 @@ public class QueryFilterUtils {
                 continue;
             }
             String column = PropertyColumnUtil.getColumn(entityClass, filter.getField());
-            if (column == null || column.isBlank()) {
-                column = filter.getField();
+            if (column == null) {
+                continue;
             }
 
             String value = filter.getValue();

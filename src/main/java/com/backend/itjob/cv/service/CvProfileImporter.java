@@ -30,10 +30,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * After a CV upload commits, fills the candidate's profile sections from the CV text.
@@ -136,37 +134,15 @@ public class CvProfileImporter {
 
         if (candidateSkillService.getAllByCandidate(userId).isEmpty()) {
             List<Skill> catalog = skillDbMapper.selectList(new LambdaQueryWrapper<Skill>().eq(Skill::getIsActive, true));
-            for (Skill skill : matchSkills(parsed.skillsText(), catalog)) {
+            for (Skill skill : catalog) {
+                if (!CvProfileParser.mentionsSkill(parsed.skillsText(), skill.getName())) {
+                    continue;
+                }
                 CandidateSkillCreateRequest req = new CandidateSkillCreateRequest();
                 req.setSkillId(skill.getId());
                 run("skill " + skill.getName(), () -> candidateSkillService.create(userId, req));
             }
         }
-    }
-
-    /** Catalog names look like "PostgreSQL / MySQL" or "CRM (Salesforce / HubSpot)": any alias in the text matches. */
-    static List<Skill> matchSkills(String text, List<Skill> catalog) {
-        List<Skill> matched = new ArrayList<>();
-        if (isBlank(text)) {
-            return matched;
-        }
-        for (Skill skill : catalog) {
-            String main = skill.getName().replaceAll("\\(.*?\\)", "");
-            for (String alias : main.split("/")) {
-                String a = alias.trim();
-                if (a.length() < 2) {
-                    continue;
-                }
-                // short aliases (AI, Go) only match with exact case to avoid hitting ordinary words
-                int flags = a.length() <= 3 ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-                Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}+#.])" + Pattern.quote(a) + "(?![\\p{L}\\p{N}+#])", flags);
-                if (p.matcher(text).find()) {
-                    matched.add(skill);
-                    break;
-                }
-            }
-        }
-        return matched;
     }
 
     private static void run(String what, Runnable action) {

@@ -47,12 +47,14 @@ public class PropertyColumnUtil {
         return propertyColumnMap;
     }
 
+    /** Column of a property; an unknown name is returned as is, or null when it is not a plain identifier. */
     public static String getColumn(Class<?> clazz, String property) {
         Map<String, String> propertyColumnMap = getPropertyColumnMap(clazz);
-        if (propertyColumnMap == null || propertyColumnMap.isEmpty()) {
-            return property;
+        String column = propertyColumnMap == null ? null : propertyColumnMap.get(property);
+        if (column != null && !column.isBlank()) {
+            return column;
         }
-        String column = propertyColumnMap.get(property);
-        return (column != null && !column.isBlank()) ? column : property;
+        // Callers put the result into SQL as text and the name can come from a request: never let an expression through.
+        return property != null && property.matches("[a-zA-Z0-9_]+") ? property : null;
     }
 }
