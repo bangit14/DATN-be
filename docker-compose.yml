@@ -40,7 +40,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/job_db
       SPRING_DATA_REDIS_HOST: redis
       INTEGRATIONS_AI_MATCH_BASE_URL: http://host.docker.internal:8000
-      INTEGRATIONS_AI_NLP_BASE_URL: http://host.docker.internal:8087
     depends_on:
       db:
         condition: service_healthy

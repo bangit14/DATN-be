@@ -1,5 +1,7 @@
 package com.backend.itjob.cv.service;
 
+import com.backend.itjob.application.entity.Application;
+import com.backend.itjob.application.mapper.db.ApplicationDbMapper;
 import com.backend.itjob.application.matching.ApplicationMatcher;
 import com.backend.itjob.common.client.AiMatchClient;
 import com.backend.itjob.cv.dto.CvPageRequest;
@@ -36,8 +38,9 @@ import java.util.stream.Collectors;
  * - Periodically (~1 hour) scans all ACTIVE jobs against public/shared CVs,
  *   calls AiMatchClient (/score), and persists results into PostgreSQL table `talent_pool_matches`.
  * - When an employer opens Talent Pool, results are served directly from `talent_pool_matches`
- *   filtered by match_level >= minLevel (no blocking AI calls).
- * - If a newly created job has no DB rows yet (or employer clicks manual refresh), triggers an async scan.
+ *   filtered by match_level >= minLevel (no blocking AI calls). Candidates who already applied to that job are
+ *   left out (they are in its application list), and so are scores made against an older text of the JD.
+ * - If a new or edited job has no DB rows for its current JD yet (or employer clicks manual refresh), triggers an async scan.
  */
 @Slf4j
 @Service
@@ -48,6 +51,7 @@ public class TalentPoolMatchingService {
     private final CVDbMapper cvDbMapper;
     private final JobPostDbMapper jobPostDbMapper;
     private final TalentPoolMatchDbMapper talentPoolMatchDbMapper;
+    private final ApplicationDbMapper applicationDbMapper;
     private final JdIndexer jdIndexer;
     private final AiMatchClient aiMatchClient;
 
@@ -124,7 +128,13 @@ public class TalentPoolMatchingService {
                     .build();
         }
 
-        List<EmployerCvResponse> publicCvs = fetchAllPublicCvs(keyword, skill, location);
+        Set<Long> applicants = applicationDbMapper.selectList(new LambdaQueryWrapper<Application>()
+                        .select(Application::getCandidateUserId)
+                        .eq(Application::getJobPostId, job.getId()))
+                .stream().map(Application::getCandidateUserId).collect(Collectors.toSet());
+        List<EmployerCvResponse> publicCvs = fetchAllPublicCvs(keyword, skill, location).stream()
+                .filter(cv -> !applicants.contains(cv.getCandidateUserId()))
+                .toList();
         if (publicCvs.isEmpty()) {
             return TalentPoolMatchResponse.builder()
                     .jobPostId(job.getId())
@@ -140,9 +150,10 @@ public class TalentPoolMatchingService {
         List<TalentPoolMatch> dbRows = talentPoolMatchDbMapper.selectList(
                 new LambdaQueryWrapper<TalentPoolMatch>()
                         .eq(TalentPoolMatch::getJobId, job.getId())
+                        .eq(TalentPoolMatch::getJdHash, JdIndexer.hash(jdIndexer.jdText(job)))
         );
 
-        // Brand-new job not yet scanned by the hourly cron -> kick off a one-time async scan
+        // New job, or JD edited since the last hourly scan -> kick off a one-time async scan
         if (dbRows.isEmpty()) {
             triggerJobScoringAsync(job.getId(), false);
             return TalentPoolMatchResponse.builder()

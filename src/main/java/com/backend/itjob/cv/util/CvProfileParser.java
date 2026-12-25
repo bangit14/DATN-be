@@ -85,7 +85,7 @@ public final class CvProfileParser {
     private static final String DATE =
             "(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?\\s+|(?:0?[1-9]|1[0-2])[/.\\-])?(?:19|20)\\d{2}";
     private static final String PRESENT = "present|now|current|nay|hiện tại|hiện nay|đến nay|to date";
-    private static final Pattern RANGE = Pattern.compile(
+    static final Pattern RANGE = Pattern.compile(
             "(" + DATE + ")\\s*(?:[–—\\-~]|to|đến)\\s*(" + DATE + "|" + PRESENT + ")(?:\\s*\\([^)]*\\))?", CI);
     private static final Pattern YEAR = Pattern.compile("(?:19|20)\\d{2}");
     private static final Pattern NUM_MONTH = Pattern.compile("^(0?[1-9]|1[0-2])[/.\\-]");
@@ -143,7 +143,8 @@ public final class CvProfileParser {
         Section current = Section.HEADER;
         List<Line> lines = null;
         for (String rawLine : Normalizer.normalize(rawText, Normalizer.Form.NFC).split("\\R")) {
-            String text = rawLine.replace(' ', ' ').replaceAll("\\s+", " ").trim();
+            // some PDF fonts extract "-" as a soft hyphen
+            String text = rawLine.replace('\u00AD', '-').replace(' ', ' ').replaceAll("\\s+", " ").trim();
             if (text.isEmpty()) {
                 continue;
             }
@@ -183,7 +184,8 @@ public final class CvProfileParser {
             return null;
         }
         String key = text.replaceAll("[:：]+$", "").trim().toUpperCase(Locale.ROOT);
-        return HEADINGS.get(key);
+        // "HỌC VẤN & CHỨNG CHỈ": the first part decides
+        return HEADINGS.getOrDefault(key, HEADINGS.get(key.split(" (?:&|VÀ|AND) ")[0]));
     }
 
     /** Groups section lines into entries: a header line after body lines starts a new entry. */
@@ -243,7 +245,7 @@ public final class CvProfileParser {
             Matcher range = RANGE.matcher(text);
             if (cur.range == null && range.find()) {
                 cur.range = toRange(range);
-                text = clean(text.substring(0, range.start()) + " " + text.substring(range.end()));
+                text = without(text, range);
             }
             Matcher gpa = GPA.matcher(text);
             if (gpa.find()) {
@@ -251,7 +253,10 @@ public final class CvProfileParser {
                 if (value <= 4.0f) {
                     cur.gpa = value;
                 }
-                text = clean(text.substring(0, gpa.start()) + " " + text.substring(gpa.end()));
+                text = without(text, gpa);
+            }
+            if (degreeLine) {
+                degreeLine = degreeMatcher.reset(text).find(); // groups without the dates and GPA
             }
             if (text.isEmpty()) {
                 continue;
@@ -265,7 +270,7 @@ public final class CvProfileParser {
                 cur.major = cur.major == null ? clean(major.group(1)) : cur.major;
             } else if (degreeLine) {
                 cur.degree = degreeOf(degreeMatcher.group(1));
-                for (String part : degreeMatcher.group(2).split(",|\\s[–—\\-]\\s")) {
+                for (String part : degreeMatcher.group(2).split("[,|]|\\s[–—\\-]\\s")) {
                     String p = clean(part);
                     if (p.isEmpty()) {
                         continue;
@@ -306,6 +311,12 @@ public final class CvProfileParser {
         }
     }
 
+    /** Degree a line starts with ("Cử nhân Marketing"), or null. */
+    static Degree degreeIn(String text) {
+        Matcher m = DEGREE.matcher(text);
+        return m.find() ? degreeOf(m.group(1)) : null;
+    }
+
     private static Degree degreeOf(String word) {
         String w = word.toLowerCase(Locale.ROOT);
         if (w.startsWith("thạc") || w.startsWith("master") || w.startsWith("m.") || w.startsWith("msc")) {
@@ -343,16 +354,21 @@ public final class CvProfileParser {
                 if (range == null && m.find()) {
                     range = toRange(m);
                     rangeHeader = headers.size();
-                    text = clean(text.substring(0, m.start()) + " " + text.substring(m.end()));
+                    text = without(text, m);
                 }
                 if (!text.isEmpty()) {
                     headers.add(text);
                 }
             }
+            boolean oneLine = headers.size() == 1;
+            if (oneLine) {
+                // "Title — Company (2023 - Present)" on one line
+                headers = List.of(headers.get(0).split("\\s+[–—\\-|]\\s+", 2));
+            }
             String company = first(headers, COMPANY);
             if (company == null && headers.size() >= 2) {
                 // "Company 06/2024 – Present" then "Title"; otherwise "Title" / "Company" / "06/2024 – Present"
-                company = rangeHeader == 0 ? headers.get(0) : first(headers, COMPANY_HINT);
+                company = rangeHeader == 0 && !oneLine ? headers.get(0) : first(headers, COMPANY_HINT);
                 company = company != null ? company : headers.get(1);
             }
             String chosen = company;
@@ -467,7 +483,7 @@ public final class CvProfileParser {
 
     // ---------- helpers ----------
 
-    private static Range toRange(Matcher m) {
+    static Range toRange(Matcher m) {
         LocalDate start = toDate(m.group(1));
         String endText = m.group(2);
         boolean current = !YEAR.matcher(endText).find();
@@ -506,6 +522,7 @@ public final class CvProfileParser {
         if (text == null || skillName == null) {
             return false;
         }
+        text = text.replace('\u00A0', ' '); // PDF text often uses no-break spaces
         for (String alias : skillName.replaceAll("\\(.*?\\)", "").split("/")) {
             String a = alias.trim();
             if (a.length() < 2) {
@@ -539,6 +556,11 @@ public final class CvProfileParser {
             sb.append(sb.isEmpty() ? "" : sep).append(line.text());
         }
         return sb.toString();
+    }
+
+    /** The line without the matched dates or GPA, and without the brackets that held them. */
+    private static String without(String text, Matcher m) {
+        return clean((text.substring(0, m.start()) + " " + text.substring(m.end())).replaceAll("\\(\\s*\\)", " "));
     }
 
     private static String clean(String text) {

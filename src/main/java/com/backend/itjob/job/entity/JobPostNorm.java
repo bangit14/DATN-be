@@ -29,10 +29,11 @@ public class JobPostNorm {
     @Builder.Default
     private List<String> skillsNorm = new ArrayList<>();
 
-    @TableField("experience_years_min")
+    // ALWAYS: a value the edited post no longer has must be cleared
+    @TableField(value = "experience_years_min", updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal experienceYearsMin;
 
-    @TableField("experience_years_max")
+    @TableField(value = "experience_years_max", updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal experienceYearsMax;
 
     @TableField("experience_level")

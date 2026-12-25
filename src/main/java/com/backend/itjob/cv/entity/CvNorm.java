@@ -26,7 +26,8 @@ public class CvNorm {
     @TableField(exist = false)
     private CV cv;
 
-    @TableField("years_total")
+    // ALWAYS: a value the edited CV no longer has must be cleared
+    @TableField(value = "years_total", updateStrategy = FieldStrategy.ALWAYS)
     private Double yearsTotal;
 
     @TableField(value = "experience_titles", typeHandler = PostgresJsonbTypeHandler.class)
@@ -37,7 +38,7 @@ public class CvNorm {
     @Builder.Default
     private List<String> experienceAreas = new ArrayList<>();
 
-    @TableField("education_level")
+    @TableField(value = "education_level", updateStrategy = FieldStrategy.ALWAYS)
     private String educationLevel;
 
     @TableField(value = "education_majors", typeHandler = PostgresJsonbTypeHandler.class)

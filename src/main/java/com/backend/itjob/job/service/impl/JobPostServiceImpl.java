@@ -2,10 +2,12 @@ package com.backend.itjob.job.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.backend.itjob.application.mapper.db.ApplicationDbMapper;
 import com.backend.itjob.common.core.base.BaseMappedFieldFilter;
 import com.backend.itjob.common.core.enums.FilterOpEnum;
 import com.backend.itjob.common.core.enums.SortDirectionEnum;
+import com.backend.itjob.common.core.utils.ExperienceYears;
 import com.backend.itjob.common.core.utils.PropertyColumnUtil;
 import com.backend.itjob.common.core.utils.QueryFilterUtils;
 import com.backend.itjob.job.dto.request.JobPostFieldFilter;
@@ -15,7 +17,6 @@ import com.backend.itjob.job.dto.request.MappedJobPostFieldFilter;
 import com.backend.itjob.job.dto.request.MappedJobPostQuery;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.backend.itjob.application.matching.MatchJobProducer;
-import com.backend.itjob.common.client.AiNlpClient;
 import com.backend.itjob.common.storage.S3FileStorageService;
 import com.backend.itjob.profile.dto.response.CompanyBasicResponse;
 import com.backend.itjob.profile.entity.Company;
@@ -25,12 +26,10 @@ import com.backend.itjob.job.service.SkillService;
 import com.backend.itjob.job.dto.request.JobPostRequest;
 import com.backend.itjob.job.dto.request.JobPostUpdateRequest;
 import com.backend.itjob.job.dto.request.JobSkillRequest;
-import com.backend.itjob.job.dto.request.ProcessPostRequest;
 import com.backend.itjob.job.dto.response.JobPostResponse;
 import com.backend.itjob.job.dto.response.JobPostSummaryResponse;
 import com.backend.itjob.job.dto.response.JobSkillResponse;
 import com.backend.itjob.job.dto.response.ListDataRes;
-import com.backend.itjob.job.dto.response.ProcessPostResponse;
 import com.backend.itjob.job.dto.response.SkillResponse;
 import com.backend.itjob.job.entity.JobPost;
 import com.backend.itjob.job.entity.JobPostNorm;
@@ -52,11 +51,12 @@ import com.backend.itjob.job.service.JobPostService;
 import com.backend.itjob.profile.mapper.db.CompanyDbMapper;
 import com.backend.itjob.auth.entity.UserAccount;
 import com.backend.itjob.auth.mapper.db.UserAccountMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -80,6 +80,8 @@ import java.util.stream.Stream;
 @Slf4j
 public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> implements JobPostService {
 
+    private static final String NORM_VERSION = "java-rules";
+
     private final JobPostDbMapper jobPostDbMapper;
     private final JobPostNormDbMapper jobPostNormDbMapper;
     private final JobSkillDbMapper jobSkillDbMapper;
@@ -91,7 +93,6 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
     private final EmployerService employerService;
     private final CompanyService companyService;
     private final SkillService skillService;
-    private final AiNlpClient aiNlpClient;
     private final S3FileStorageService s3FileStorageService;
     private final MatchJobProducer matchJobProducer;
     private final ObjectMapper objectMapper;
@@ -208,26 +209,10 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         }
 
         post.setJobSkills(jobSkills);
-        publish(post); // saved by the updateById calls below
+        publish(post); // saved by the updateById call below
 
-        try {
-            ProcessPostRequest nlpReq = buildProcessPostRequest(post, request);
-            ProcessPostResponse nlpRes = aiNlpClient.processJob(nlpReq);
-            applyNlpResultToPost(post, nlpRes);
-
-            if (post.getJobPostNorm() != null) {
-                upsertJobNorm(post.getJobPostNorm());
-            }
-
-            jobPostDbMapper.updateById(post);
-
-        } catch (Exception ex) {
-            log.warn("NLP service unavailable for job post id={}, applying catalog skill fallback: {}", post.getId(), ex.getMessage());
-            upsertFallbackJobNorm(post);
-            post.setNlpStatus("FALLBACK");
-            post.setNlpError(ex.getMessage());
-            jobPostDbMapper.updateById(post);
-        }
+        jobPostDbMapper.updateById(post);
+        saveJobNorm(post);
 
         JobPostResponse response = toJobPostResponse(post);
         fillSkillNames(response.getSkills());
@@ -304,7 +289,7 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
             publish(post);
         }
         jobPostDbMapper.updateById(post);
-        upsertFallbackJobNorm(post);
+        saveJobNorm(post);
 
         JobPostResponse response = toJobPostResponse(post);
         fillSkillNames(response.getSkills());
@@ -925,83 +910,19 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
         }
     }
 
-    private ProcessPostRequest buildProcessPostRequest(JobPost post,
-                                                       JobPostRequest originalReq) {
-
-        return ProcessPostRequest.builder()
-                .postId(post.getId().toString())
-                .title(post.getTitle())
-                .position(post.getPosition())
-                .description(post.getDescription())
-                .duration(post.getDuration())
-                .location(post.getLocation())
-                .workMode(
-                        post.getWorkMode() != null
-                                ? post.getWorkMode().name()
-                                : null
-                )
-                .skills(originalReq.getSkills())
-                .build();
+    /** Posts whose job_norms row is missing or was not built by saveJobNorm (seeds, old NLP). Does nothing once all are. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void backfillJobNorms() {
+        jobPostDbMapper.selectList(new LambdaQueryWrapper<JobPost>()
+                .notInSql(JobPost::getId, "select job_id from job_norms where model_version = '" + NORM_VERSION + "'")
+        ).forEach(this::saveJobNorm);
     }
 
-    private void applyNlpResultToPost(JobPost post,
-                                      ProcessPostResponse res) throws JsonProcessingException {
-        if (res == null) return;
-
-        JobPostNorm norm = new JobPostNorm();
-        norm.setJobId(post.getId());
-        norm.setJobPost(post);
-
-        if (res.getSkillsNorm() != null) {
-            norm.setSkillsNorm(res.getSkillsNorm());
-        }
-
-        norm.setExperienceYearsMin(res.getExperienceYearsMin());
-        norm.setExperienceYearsMax(res.getExperienceYearsMax());
-        norm.setExperienceLevel(res.getExperienceLevel());
-
-        norm.setEducationLevels(Collections.emptyList());
-        norm.setMajors(Collections.emptyList());
-
-        norm.setDomains(res.getDomains() != null ? res.getDomains() : Collections.emptyList());
-        norm.setWorkModesNorm(res.getWorkModesNorm() != null ? res.getWorkModesNorm() : Collections.emptyList());
-        norm.setLocationsNorm(res.getLocationsNorm() != null ? res.getLocationsNorm() : Collections.emptyList());
-
-        norm.setDurationNormMonths(res.getDurationMonthsMin());
-
-        norm.setLat(res.getLat());
-        norm.setLon(res.getLon());
-
-        norm.setModelVersion(res.getModelVersion());
-
-        post.setJobPostNorm(norm);
-
-        post.setNlpStatus("DONE");
-        post.setNlpError(null);
-        post.setProcessedAt(res.getProcessedAt());
-    }
-
-    private void upsertJobNorm(JobPostNorm norm) {
-        if (norm == null || norm.getJobId() == null) return;
-        JobPostNorm existing = jobPostNormDbMapper.selectOne(
-                new LambdaQueryWrapper<JobPostNorm>().eq(JobPostNorm::getJobId, norm.getJobId())
-        );
-        if (existing == null) {
-            jobPostNormDbMapper.insert(norm);
-        } else {
-            norm.setId(existing.getId());
-            jobPostNormDbMapper.updateById(norm);
-        }
-    }
-
-    /** Ensures Suggested Jobs (job_norms) works from catalog skills even when external NLP on port 8087 is offline. */
-    private void upsertFallbackJobNorm(JobPost post) {
-        if (post == null || post.getId() == null) return;
+    /** Creates or replaces the post's job_norms row from its form fields and text. Call after the post is saved. */
+    private void saveJobNorm(JobPost post) {
         try {
-            List<JobSkill> jSkills = post.getJobSkills() != null ? post.getJobSkills()
-                    : jobSkillDbMapper.selectList(new LambdaQueryWrapper<JobSkill>().eq(JobSkill::getJobId, post.getId()));
-            List<Long> skillIds = jSkills == null ? Collections.emptyList()
-                    : jSkills.stream().map(JobSkill::getSkillId).filter(Objects::nonNull).distinct().toList();
+            List<Long> skillIds = jobSkillDbMapper.selectList(new LambdaQueryWrapper<JobSkill>().eq(JobSkill::getJobId, post.getId()))
+                    .stream().map(JobSkill::getSkillId).distinct().toList();
             List<String> skillNames = skillIds.isEmpty() ? Collections.emptyList()
                     : skillDbMapper.selectBatchIds(skillIds).stream()
                     .map(Skill::getName)
@@ -1009,18 +930,37 @@ public class JobPostServiceImpl extends ServiceImpl<JobPostDbMapper, JobPost> im
                     .map(s -> s.strip().toLowerCase(Locale.ROOT))
                     .distinct()
                     .toList();
+            ExperienceYears years = Stream.of(post.getRequirements(), post.getJdText(), post.getDescription())
+                    .map(ExperienceYears::parse).filter(Objects::nonNull).findFirst().orElse(null);
             JobPostNorm norm = JobPostNorm.builder()
                     .jobId(post.getId())
                     .skillsNorm(skillNames)
+                    .experienceYearsMin(years == null ? null : years.min())
+                    .experienceYearsMax(years == null ? null : years.max())
                     .experienceLevel(post.getLevel())
                     .workModesNorm(post.getWorkMode() != null ? List.of(post.getWorkMode().name()) : Collections.emptyList())
                     .locationsNorm(StringUtils.isNotBlank(post.getLocation()) ? List.of(post.getLocation().strip()) : Collections.emptyList())
-                    .modelVersion("catalog-fallback")
+                    .modelVersion(NORM_VERSION)
                     .processedAt(OffsetDateTime.now())
                     .build();
-            upsertJobNorm(norm);
+
+            JobPostNorm existing = jobPostNormDbMapper.selectOne(
+                    new LambdaQueryWrapper<JobPostNorm>().eq(JobPostNorm::getJobId, post.getId()));
+            if (existing == null) {
+                jobPostNormDbMapper.insert(norm);
+            } else {
+                norm.setId(existing.getId());
+                jobPostNormDbMapper.updateById(norm);
+            }
+            if (!"DONE".equals(post.getNlpStatus())) {
+                jobPostDbMapper.update(null, new LambdaUpdateWrapper<JobPost>()
+                        .set(JobPost::getNlpStatus, "DONE")
+                        .set(JobPost::getNlpError, null)
+                        .set(JobPost::getProcessedAt, Instant.now())
+                        .eq(JobPost::getId, post.getId()));
+            }
         } catch (Exception e) {
-            log.warn("Could not upsert fallback job_norms for job {}: {}", post.getId(), e.getMessage());
+            log.warn("Could not save job_norms for job {}: {}", post.getId(), e.getMessage(), e);
         }
     }
 

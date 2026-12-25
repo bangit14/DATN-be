@@ -46,7 +46,7 @@ public interface CvService extends IService<CV> {
 //  Đặt một CV làm CV mặc định, đồng thời xác thực quyền sở hữu.
     void setDefaultCv(Long cvId, Long candidateUserId);
 
-    /** Re-run NLP for a CV (e.g. after a FAILED status). Runs asynchronously. */
+    /** Rebuild cv_norms for a CV (e.g. after a FAILED status). Runs asynchronously. */
     void reprocessCv(Long cvId, Long candidateUserId);
 
 

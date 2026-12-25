@@ -1,7 +1,6 @@
 package com.backend.itjob.cv.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.backend.itjob.cv.dto.CvNlpResultDto;
 import com.backend.itjob.cv.entity.CV;
 import com.backend.itjob.cv.entity.CvNorm;
 import com.backend.itjob.cv.mapper.db.CVDbMapper;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.Collections;
 
 @Service
 @RequiredArgsConstructor
@@ -22,59 +20,23 @@ public class CvNormServiceImpl implements CvNormService {
 
     @Override
     @Transactional
-    public void upsertFromNlpResult(Long cvId, CvNlpResultDto result) {
+    public void save(Long cvId, CvNorm norm) {
         CV cv = cvDbMapper.selectById(cvId);
         if (cv == null) {
             throw new IllegalArgumentException("CV not found: " + cvId);
         }
 
-        CvNorm cvNorm = cvNormDbMapper.selectOne(
+        CvNorm existing = cvNormDbMapper.selectOne(
                 new LambdaQueryWrapper<CvNorm>().eq(CvNorm::getCvId, cvId)
         );
-        boolean isNew = (cvNorm == null);
-        if (isNew) {
-            cvNorm = new CvNorm();
-            cvNorm.setCvId(cvId);
-            cvNorm.setCv(cv);
-        }
-
-        CvNlpResultDto.EducationPart edu = result.getEducation();
-        if (edu != null) {
-            cvNorm.setEducationLevel(edu.getLevel());
-            cvNorm.setEducationMajors(
-                    edu.getMajors() != null ? edu.getMajors() : Collections.emptyList()
-            );
+        norm.setCvId(cvId);
+        norm.setModelVersion("java-rules");
+        norm.setProcessedAt(OffsetDateTime.now());
+        if (existing == null) {
+            cvNormDbMapper.insert(norm);
         } else {
-            cvNorm.setEducationLevel(null);
-            cvNorm.setEducationMajors(Collections.emptyList());
-        }
-
-        CvNlpResultDto.ExperiencePart exp = result.getExperience();
-        if (exp != null) {
-            cvNorm.setYearsTotal(exp.getYearsTotal());
-            cvNorm.setExperienceTitles(
-                    exp.getTitles() != null ? exp.getTitles() : Collections.emptyList()
-            );
-            cvNorm.setExperienceAreas(
-                    exp.getAreas() != null ? exp.getAreas() : Collections.emptyList()
-            );
-        } else {
-            cvNorm.setYearsTotal(null);
-            cvNorm.setExperienceTitles(Collections.emptyList());
-            cvNorm.setExperienceAreas(Collections.emptyList());
-        }
-
-        cvNorm.setSkillsNorm(
-                result.getSkills() != null ? result.getSkills() : Collections.emptyList()
-        );
-
-        cvNorm.setModelVersion(result.getModelVersion());
-        cvNorm.setProcessedAt(OffsetDateTime.now());
-
-        if (isNew) {
-            cvNormDbMapper.insert(cvNorm);
-        } else {
-            cvNormDbMapper.updateById(cvNorm);
+            norm.setId(existing.getId());
+            cvNormDbMapper.updateById(norm);
         }
 
         cv.setNlpStatus("SUCCESS");

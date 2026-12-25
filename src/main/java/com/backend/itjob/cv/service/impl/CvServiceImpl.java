@@ -312,7 +312,8 @@ public class CvServiceImpl extends ServiceImpl<CVDbMapper, CV> implements CvServ
 
         if (!cvList.isEmpty()) {
             List<Long> cvIds = cvList.stream().map(CV::getId).collect(Collectors.toList());
-            List<CvNorm> norms = cvNormDbMapper.selectBatchIds(cvIds);
+            List<CvNorm> norms = cvNormDbMapper.selectList(
+                    new LambdaQueryWrapper<CvNorm>().in(CvNorm::getCvId, cvIds));
             if (norms != null && !norms.isEmpty()) {
                 Map<Long, CvNorm> normMap = norms.stream()
                         .collect(Collectors.toMap(CvNorm::getCvId, n -> n, (a, b) -> a));
